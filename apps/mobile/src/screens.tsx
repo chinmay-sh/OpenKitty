@@ -14,6 +14,7 @@ import {
   Inbox,
   Link2,
   Mail,
+  Plug,
   Plus,
   Search,
   ShieldCheck,
@@ -42,6 +43,7 @@ import { API_URL } from "./api";
 import { browserAddress } from "./browser-address";
 import { localDateTime, startOfZonedDay, zonedInstant } from "./date-time";
 import { DevicesSection } from "./devices";
+import { McpSection } from "./mcp";
 import { PermissionsSection } from "./permissions";
 import {
   Button,
@@ -1245,12 +1247,20 @@ export function ConnectionsScreen({ query = "" }: { query?: string }) {
       group: "browser",
     },
     {
-      id: "openbot",
-      name: "OpenBot",
-      icon: Sparkles,
+      id: "mcp",
+      name: "Custom tools (MCP)",
+      icon: Plug,
       color: "#6866A6",
       connected: false,
-      group: "openbot",
+      group: "mcp",
+    },
+    {
+      id: "settings",
+      name: "Settings & security",
+      icon: ShieldCheck,
+      color: "#4B5563",
+      connected: false,
+      group: "settings",
     },
   ].filter((row) => `${row.name} ${row.group}`.toLowerCase().includes(query.toLowerCase()));
   return (
@@ -1311,7 +1321,11 @@ export function ConnectionsScreen({ query = "" }: { query?: string }) {
                         color: row.group === "google" ? colors.blueDark : colors.muted,
                       }}
                     >
-                      {row.group === "google" ? "Connect" : "Setup"}
+                      {row.group === "google"
+                        ? "Connect"
+                        : row.group === "mcp" || row.group === "settings"
+                          ? "Open"
+                          : "Setup"}
                     </Text>
                   )}
                 </Pressable>
@@ -1323,8 +1337,20 @@ export function ConnectionsScreen({ query = "" }: { query?: string }) {
       {!rows.length && <Text style={s.muted}>No matching connectors.</Text>}
       {selected && (
         <Sheet
-          title={selected === "google" ? "Google connections" : "OpenBot"}
-          subtitle={selected === "google" ? google?.account : "A computer for your agent"}
+          title={
+            selected === "google"
+              ? "Google connections"
+              : selected === "mcp"
+                ? "Custom tools (MCP)"
+                : "Settings & security"
+          }
+          subtitle={
+            selected === "google"
+              ? google?.account
+              : selected === "mcp"
+                ? "Tools from MCP servers"
+                : undefined
+          }
           onClose={() => setSelected(undefined)}
         >
           {selected === "google" ? (
@@ -1350,6 +1376,18 @@ export function ConnectionsScreen({ query = "" }: { query?: string }) {
                   Disconnect Google
                 </Button>
               )}
+              <Button
+                small
+                icon={ArrowDownToLine}
+                onPress={() => void refresh().catch((e) => setError(String(e)))}
+              >
+                Refresh connections
+              </Button>
+            </View>
+          ) : selected === "mcp" ? (
+            <McpSection />
+          ) : (
+            <View style={{ gap: 18 }}>
               <SettingsLine
                 label="Environment"
                 value={w.mode === "sample" ? "Local · example data" : "Live workspace"}
@@ -1368,24 +1406,6 @@ export function ConnectionsScreen({ query = "" }: { query?: string }) {
               <DevicesSection />
               <PermissionsSection />
               <VaultSection />
-              <Button
-                small
-                icon={ArrowDownToLine}
-                onPress={() => void refresh().catch((e) => setError(String(e)))}
-              >
-                Refresh connections
-              </Button>
-            </View>
-          ) : (
-            <View style={{ gap: 14 }}>
-              <Text style={s.text}>
-                The OpenBot adapter is available in this open-source project. A live OpenBot backend
-                has not been configured.
-              </Text>
-              <Text style={s.muted}>
-                Your current computer uses OpenKitty’s persistent Chromium worker. OpenBot
-                integration will expand the execution backend while keeping this interface.
-              </Text>
             </View>
           )}
         </Sheet>

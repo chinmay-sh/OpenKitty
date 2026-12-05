@@ -59,11 +59,12 @@ No database to install, no keys to generate by hand: data lives in SQLite inside
 | --- | --- |
 | 💬 **Chat that keeps going** | Streamed replies, side chats with their own context, history that survives restarts, follow-up queue, stop anytime. |
 | 🧰 **Delegated work** | Durable background tasks with plans, progress, pause/resume/retry, and approvals. Goals, milestones and page watches. |
-| 🌐 **Web & computer** | Public web search, a persistent Chromium the agent can drive (and you can take over), plus an optional isolated Linux terminal. |
+| 🌐 **Web & computer** | Web search (TinyFish or Parallel), a persistent Chromium the agent can drive (and you can take over), plus an optional isolated Linux computer. |
 | 📬 **Mail & calendar** | Gmail and Google Calendar: search, read, draft. Every send or calendar change waits for your review. |
 | 📄 **Documents** | Email attachment → PDF → filled form → reviewed reply, with native PDF viewing. CSV → spending summary. |
 | 🎙️ **Voice mode** | Talk hands-free. Speech-to-text and text-to-speech via OpenAI-compatible APIs (OpenAI, Groq, self-hosted Whisper/Kokoro), Gemini or Deepgram, or on-device speech. |
 | 🛡️ **Safe by design** | Prompt-injection guard: after reading web or mail content the agent can't save memories or schedule work without you. Approval scopes (once / this task / always; sends always ask). |
+| 🧩 **Custom tools (MCP)** | Connect any remote MCP server from Settings, or just ask in chat ("add the MCP server at …"). Its tools show up for the agent automatically. |
 | 🔐 **Secret vault** | Give the agent API keys without showing them to it: it only sees stand-in tokens, swapped in server-side for the one host you allowed. |
 | 📊 **Usage cap** | A daily budget keeps a runaway loop from burning your API credits; background work pauses until tomorrow. |
 | 📱 **Stays signed in** | Device sessions last 30 days and slide with use. See and revoke every device from Settings. |
@@ -95,6 +96,8 @@ Everything is optional and goes in `.env` (the full list with comments is in [`.
 | `STT_PROVIDER`, `TTS_PROVIDER` (+ `_BASE_URL`, `_API_KEY`, `_MODEL`) | Voice providers: `openai-compatible`, `gemini`, `deepgram`, `device`, `off`. |
 | `OPENKITTY_DAILY_LIMIT` | Daily usage budget in units (default 2000, `0` = off). |
 | `OPENKITTY_BIND`, `OPENKITTY_PORT` | Where the server listens on your machine (default `127.0.0.1:8787`). |
+| `TINYFISH_API_KEY` | Web search through TinyFish instead of Parallel. |
+| `OPENAI_BASE_URL`, `OPENAI_CHAT_COMPLETIONS=true` | Use any OpenAI-compatible endpoint (OpenRouter, LiteLLM, your own proxy), e.g. `MODEL=openai/google/gemini-4-hydrogen`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Connect Gmail and Calendar (see below). |
 
 <details>
@@ -111,7 +114,7 @@ Google credentials are encrypted at rest with the server's encryption key.
 <details>
 <summary><b>Web search and privacy</b></summary>
 
-Web search is on by default and uses [Parallel's free, keyless Search MCP](https://docs.parallel.ai/integrations/mcp/search-mcp). Search sends model-generated queries and context (which may include parts of your conversation) plus a random per-chat session id to Parallel; see their [privacy policy](https://parallel.ai/privacy-policy). Turn it off with `WEB_SEARCH_ENABLED=false`.
+Web search is on by default. Set `TINYFISH_API_KEY` to use [TinyFish Search](https://docs.tinyfish.ai/search-api) (free up to 12,000 searches a day); otherwise it uses [Parallel's free, keyless Search MCP](https://docs.parallel.ai/integrations/mcp/search-mcp). Search sends model-generated queries and context (which may include parts of your conversation) plus a random per-chat session id to Parallel; see their [privacy policy](https://parallel.ai/privacy-policy). Turn it off with `WEB_SEARCH_ENABLED=false`.
 </details>
 
 ## 🧩 Optional services
@@ -120,20 +123,16 @@ Enable any combination with `--profile`:
 
 | Profile | Adds |
 | --- | --- |
-| `browser` | Hardened Playwright Chromium worker with persistent profiles and a live takeover console. Needs `WORKER_TOKEN` (32+ chars) and `BROWSER_WORKER_URL=http://browser:8790` in `.env`. |
+| `browser` | Hardened Playwright Chromium worker with persistent profiles and a live takeover console. Add `WORKER_TOKEN=<32+ random characters>` to `.env`. |
+| `computer` | An isolated Linux computer for the agent (nonroot container, persistent `/workspace`, no network). Add `COMPUTER_ENABLED=true` to `.env`. It reaches Docker through a restricted proxy; anything that can create containers can effectively control the host, so only enable it on a machine you trust. |
 | `postgres` / `mysql` | A database server. Point `DATABASE_URL` at it (examples in `compose.yaml`). |
 | `tailscale` | Private HTTPS access from any of your devices. |
 | `cloudflare` | A Cloudflare Tunnel to a public hostname (optionally behind Cloudflare Access). |
 
 ```bash
-docker compose --profile browser --profile tailscale up -d
+docker compose --profile browser --profile computer up -d
 ```
 
-<details>
-<summary><b>Linux terminal for the agent</b></summary>
-
-The agent can also get an isolated Linux computer: a nonroot container with a persistent `/workspace`, no host mounts or credentials, no network, and a 30-second command limit. It needs a server that can run Docker itself, so use it when running the server outside Docker (`docker build -t openfuse-computer:local apps/computer`, then `COMPUTER_ENABLED=true pnpm dev`) or with a hosted [E2B](https://e2b.dev) desktop. Details and boundaries: [docs/COMPUTER.md](docs/COMPUTER.md).
-</details>
 
 ## 🏗️ How it fits together
 

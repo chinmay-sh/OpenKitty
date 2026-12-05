@@ -73,17 +73,30 @@ Optional: put Cloudflare Access in front of the tunnel for an extra login layer.
 The browser profile runs Playwright/Chromium as a separate hardened container (no host port; reachable only on the compose network):
 
 ```sh
-docker compose --profile browser up --build -d
+docker compose --profile browser up -d
 ```
 
-Set in `.env`:
+Add one line to `.env` (the API already points at `http://browser:8790`):
 
 ```dotenv
-BROWSER_WORKER_URL=http://browser:8790
-WORKER_TOKEN=<32+ random characters, shared with the worker>
+WORKER_TOKEN=<32+ random characters, e.g. from: openssl rand -hex 24>
 ```
 
-Without this profile, chat, drafts, and tasks still work; page reads, screenshots, and **Take control** do not. See [apps/worker/README.md](../apps/worker/README.md) for the worker's API and network boundary.
+Without this profile, chat, drafts, and tasks still work; page reads, screenshots, and **Take control** do not.
+
+## Linux computer
+
+The computer profile gives the agent an isolated Linux container (nonroot, persistent `/workspace` volume, no network, 30-second command limit):
+
+```sh
+docker compose --profile computer up -d
+```
+
+with `COMPUTER_ENABLED=true` in `.env`. It adds a Docker API proxy that only allows container, volume and exec calls, and builds the `openfuse-computer:local` image on first start. Be aware that anything allowed to create containers can effectively control the Docker host, so enable this only on a machine you trust. Details: [COMPUTER.md](COMPUTER.md).
+
+## Custom tools (MCP)
+
+Add remote MCP servers (streamable HTTP or SSE) in the app under **Apps → Custom tools (MCP)**, or ask the agent in chat ("add the MCP server at https://mcp.deepwiki.com/mcp and call it DeepWiki"). Optional auth headers are stored encrypted. Their tools appear to the agent as `mcp__<server>__<tool>`; like web content, their results are treated as untrusted data. See [apps/worker/README.md](../apps/worker/README.md) for the worker's API and network boundary.
 
 ## Voice
 

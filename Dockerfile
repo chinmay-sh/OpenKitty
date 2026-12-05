@@ -44,6 +44,9 @@ RUN pnpm build:server && pnpm build:web
 # ---------------------------------------------------------------------------
 FROM node:24-bookworm-slim AS runtime
 
+# Docker CLI for the optional Linux computer (compose profile "computer"); unused otherwise.
+COPY --from=docker:27-cli /usr/local/bin/docker /usr/local/bin/docker
+
 RUN npm install -g pnpm@11.19.0 \
     && groupadd --gid 10001 openkitty \
     && useradd --uid 10001 --gid openkitty --create-home --shell /usr/sbin/nologin openkitty \

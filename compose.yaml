@@ -15,6 +15,9 @@
 # Optional services, enabled with --profile (e.g. `docker compose --profile browser up -d`):
 #   postgres, mysql   use a server database instead of the built-in SQLite
 #   browser           hardened Chromium worker so the agent can browse the web
+#                     (add WORKER_TOKEN=<32+ random characters> to .env)
+#   computer          isolated Linux computer for the agent (add COMPUTER_ENABLED=true to .env;
+#                     gives the server control of Docker through a restricted proxy)
 #   cloudflare        Cloudflare Tunnel for remote access
 #   tailscale         Tailscale (HTTPS on your tailnet) for remote access
 
@@ -36,6 +39,9 @@ services:
       PORT: 8787
       # Data always lives in the openkitty-data volume, whatever DATA_DIR says in .env.
       DATA_DIR: /data
+      # Optional services on the compose network; each stays off until its profile and setting are on.
+      BROWSER_WORKER_URL: ${BROWSER_WORKER_URL:-http://browser:8790}
+      DOCKER_HOST: ${DOCKER_HOST:-tcp://docker-proxy:2375}
       # In a container the API is reachable beyond loopback, so it always runs as a live
       # workspace protected by the access key (sample mode is localhost-only).
       WORKSPACE_MODE: live
@@ -128,6 +134,29 @@ services:
       interval: 15s
       timeout: 5s
       retries: 3
+
+  # Optional Linux computer: a restricted Docker API proxy (containers, volumes and exec only) and
+  # a one-shot build of the computer image. Set COMPUTER_ENABLED=true in .env.
+  # Note: anything that can create containers can effectively control the Docker host.
+  docker-proxy:
+    profiles: [computer]
+    image: tecnativa/docker-socket-proxy:latest
+    environment:
+      CONTAINERS: 1
+      VOLUMES: 1
+      EXEC: 1
+      IMAGES: 1
+      POST: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: unless-stopped
+
+  computer-image:
+    profiles: [computer]
+    image: openfuse-computer:local
+    build: ./apps/computer
+    entrypoint: ["true"] # only builds the image; the server starts computers from it
+    restart: "no"
 
   # Optional Cloudflare Tunnel. In the Cloudflare Zero Trust dashboard create a
   # tunnel, set its public hostname's service to http://openkitty:8787, and copy

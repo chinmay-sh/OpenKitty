@@ -1,3 +1,4 @@
+import { useCopilotKit } from "@copilotkit/react-native/headless";
 import {
   Archive,
   CalendarDays,
@@ -7,6 +8,7 @@ import {
   Plus,
   RefreshCw,
   Settings2,
+  Trash2,
 } from "lucide-react-native";
 import {
   createContext,
@@ -80,6 +82,15 @@ function useLocalThreads(api: FuseApi, enabled: boolean, limit: number) {
     renameThread: (id: string, name: string) => update(id, { name }),
     archiveThread: (id: string) => update(id, { archived: true }),
     unarchiveThread: (id: string) => update(id, { archived: false }),
+    deleteThread: async (id: string) => {
+      setMutating(true);
+      try {
+        await api.request(`/api/threads/${id}`, undefined, "DELETE");
+        setThreads((items) => items.filter((item) => item.id !== id));
+      } finally {
+        setMutating(false);
+      }
+    },
     hasMoreThreads: cursor !== null,
     isFetchingMoreThreads,
     fetchMoreError,
@@ -110,6 +121,7 @@ const ThreadContext = createContext<{
   retry: () => void;
   select: (selection: Selection) => void;
   start: () => void;
+  forget: (id: string) => void;
   claimPrompt: (id: number) => boolean;
 } | null>(null);
 export function ThreadsProvider({ children }: { children: ReactNode }) {
@@ -166,6 +178,10 @@ export function ThreadsProvider({ children }: { children: ReactNode }) {
         selection,
         select,
         start: () => select({ id: newThreadId(), existing: false }),
+        forget: (id) => {
+          setVisited((items) => items.filter((item) => item.id !== id));
+          if (selection.id === id) setSelection({ id: mainId, existing: true });
+        },
       }}
     >
       {children}
@@ -188,13 +204,28 @@ export function ThreadsSheet({ onClose }: { onClose: () => void }) {
     retry,
     select,
     start,
+    forget,
   } = useFuseThread();
   const { workspace, open, navigate, refresh, api } = useWorkspace();
+  const { copilotkit } = useCopilotKit();
+  // Destructive buttons ask for a second tap instead of a dialog, which works on web too.
+  const [confirming, setConfirming] = useState<string>();
+  const [cleared, setCleared] = useState(false);
   const threads = useLocalThreads(api, enabled, 20);
   const [editing, setEditing] = useState<string>();
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [archived, setArchived] = useState(false);
+  async function clearMain() {
+    if (confirming !== `clear:${mainId}`) return setConfirming(`clear:${mainId}`);
+    setConfirming(undefined);
+    await mutate(async () => {
+      await api.request(`/api/threads/${mainId}/clear`, {});
+      // The open chat keeps its messages in memory; empty it to match the server.
+      copilotkit.getAgent(`openfuse-${mainId}`)?.setMessages([]);
+      setCleared(true);
+    });
+  }
   async function mutate(action: () => Promise<void>) {
     setError("");
     try {
@@ -235,6 +266,21 @@ export function ThreadsSheet({ onClose }: { onClose: () => void }) {
                 onClose();
               }}
             />
+            <Button
+              small
+              danger={confirming === `clear:${mainId}`}
+              icon={Trash2}
+              onPress={() => void clearMain()}
+            >
+              {confirming === `clear:${mainId}`
+                ? "Tap again to clear all messages"
+                : cleared
+                  ? "Main chat cleared"
+                  : "Clear main chat"}
+            </Button>
+            <Text style={s.small}>
+              Clearing removes the messages only. Saved memory, tasks and files stay.
+            </Text>
             <Button
               primary
               icon={Plus}
@@ -334,6 +380,22 @@ export function ThreadsSheet({ onClose }: { onClose: () => void }) {
                       }
                     >
                       {thread.archived ? "Restore" : "Archive"}
+                    </Button>
+                    <Button
+                      small
+                      icon={Trash2}
+                      danger={confirming === thread.id}
+                      disabled={threads.isMutating}
+                      onPress={() => {
+                        if (confirming !== thread.id) return setConfirming(thread.id);
+                        setConfirming(undefined);
+                        void mutate(async () => {
+                          await threads.deleteThread(thread.id);
+                          forget(thread.id);
+                        });
+                      }}
+                    >
+                      {confirming === thread.id ? "Tap again to delete" : "Delete"}
                     </Button>
                   </View>
                 </View>

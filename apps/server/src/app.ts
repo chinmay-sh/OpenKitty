@@ -433,6 +433,14 @@ export async function createApp(
     await db.remove(c.get("owner"), "threads", id);
     return c.json({ ok: true });
   });
+  // Clears a conversation's messages but keeps the conversation; saved memory is separate.
+  app.post("/api/threads/:id/clear", async (c) => {
+    const id = threadId.parse(c.req.param("id"));
+    if (!(await db.get<ThreadRecord>(c.get("owner"), "threads", id)))
+      throw new AppError("Thread not found", 404);
+    await runner.deleteThread(id);
+    return c.json({ ok: true });
+  });
   app.post("/api/files", async (c) => {
     const data = await c.req.parseBody();
     const file = data.file;

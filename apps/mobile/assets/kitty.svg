@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- OpenKitty mascot: original artwork, MIT licensed with this repository. -->
+  <defs>
+    <radialGradient id="fur" cx="42%" cy="35%" r="75%">
+      <stop offset="0" stop-color="#FBC47E"/>
+      <stop offset="0.6" stop-color="#F2A35A"/>
+      <stop offset="1" stop-color="#DE8640"/>
+    </radialGradient>
+    <radialGradient id="head" cx="45%" cy="38%" r="70%">
+      <stop offset="0" stop-color="#FCCB88"/>
+      <stop offset="0.65" stop-color="#F3A65C"/>
+      <stop offset="1" stop-color="#E08A44"/>
+    </radialGradient>
+    <radialGradient id="cream" cx="50%" cy="40%" r="65%">
+      <stop offset="0" stop-color="#FFF6E6"/>
+      <stop offset="1" stop-color="#FBE2BF"/>
+    </radialGradient>
+  </defs>
+
+  <!-- tail curling around the right side -->
+  <path d="M352 432 C430 438 470 392 452 330 C440 290 404 286 396 312 C390 332 414 336 418 352 C424 380 396 404 350 402 Z"
+        fill="url(#fur)"/>
+  <path d="M440 300 C452 312 458 326 456 344 C446 330 434 322 420 320 C424 306 430 300 440 300 Z" fill="#FFF1DC"/>
+
+  <!-- body -->
+  <path d="M256 250 C174 250 138 330 140 392 C142 446 186 468 256 468 C326 468 370 446 372 392 C374 330 338 250 256 250 Z"
+        fill="url(#fur)"/>
+  <path d="M256 286 C210 286 194 340 196 384 C198 424 222 444 256 444 C290 444 314 424 316 384 C318 340 302 286 256 286 Z"
+        fill="url(#cream)"/>
+  <!-- side stripes -->
+  <path d="M154 360 C170 352 184 354 192 362" stroke="#D97F38" stroke-width="10" stroke-linecap="round" fill="none"/>
+  <path d="M150 392 C166 384 180 386 190 394" stroke="#D97F38" stroke-width="10" stroke-linecap="round" fill="none"/>
+  <path d="M358 360 C342 352 328 354 320 362" stroke="#D97F38" stroke-width="10" stroke-linecap="round" fill="none"/>
+  <path d="M362 392 C346 384 332 386 322 394" stroke="#D97F38" stroke-width="10" stroke-linecap="round" fill="none"/>
+
+  <!-- front paws -->
+  <ellipse cx="216" cy="456" rx="34" ry="22" fill="#FFF3E0"/>
+  <ellipse cx="296" cy="456" rx="34" ry="22" fill="#FFF3E0"/>
+  <path d="M206 452 v10 M218 450 v12 M230 452 v10" stroke="#E9C9A0" stroke-width="4" stroke-linecap="round"/>
+  <path d="M286 452 v10 M298 450 v12 M310 452 v10" stroke="#E9C9A0" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- ears -->
+  <path d="M124 170 C118 120 126 72 146 52 C168 60 204 90 222 122 Z" fill="url(#head)"/>
+  <path d="M388 170 C394 120 386 72 366 52 C344 60 308 90 290 122 Z" fill="url(#head)"/>
+  <path d="M144 146 C142 116 148 90 156 78 C172 88 192 108 202 126 Z" fill="#F7B3B0"/>
+  <path d="M368 146 C370 116 364 90 356 78 C340 88 320 108 310 126 Z" fill="#F7B3B0"/>
+
+  <!-- head -->
+  <ellipse cx="256" cy="196" rx="146" ry="122" fill="url(#head)"/>
+  <!-- forehead stripes -->
+  <path d="M256 82 C252 100 252 116 256 132 C260 116 260 100 256 82 Z" fill="#D97F38"/>
+  <path d="M224 88 C226 104 230 116 238 126 C238 112 234 98 224 88 Z" fill="#D97F38"/>
+  <path d="M288 88 C286 104 282 116 274 126 C274 112 278 98 288 88 Z" fill="#D97F38"/>
+  <!-- cheek stripes -->
+  <path d="M118 196 C132 192 146 194 156 200" stroke="#D97F38" stroke-width="9" stroke-linecap="round" fill="none"/>
+  <path d="M394 196 C380 192 366 194 356 200" stroke="#D97F38" stroke-width="9" stroke-linecap="round" fill="none"/>
+
+  <!-- muzzle -->
+  <ellipse cx="226" cy="248" rx="44" ry="34" fill="url(#cream)"/>
+  <ellipse cx="286" cy="248" rx="44" ry="34" fill="url(#cream)"/>
+  <ellipse cx="256" cy="232" rx="30" ry="22" fill="#FFF4E2"/>
+
+  <!-- blush -->
+  <ellipse cx="166" cy="236" rx="22" ry="13" fill="#F59C9C" opacity="0.45"/>
+  <ellipse cx="346" cy="236" rx="22" ry="13" fill="#F59C9C" opacity="0.45"/>
+
+  <!-- eyes -->
+  <ellipse cx="200" cy="194" rx="25" ry="30" fill="#2B2420"/>
+  <ellipse cx="312" cy="194" rx="25" ry="30" fill="#2B2420"/>
+  <ellipse cx="200" cy="200" rx="17" ry="20" fill="#5B4636"/>
+  <ellipse cx="312" cy="200" rx="17" ry="20" fill="#5B4636"/>
+  <circle cx="209" cy="182" r="9" fill="#FFFFFF"/>
+  <circle cx="321" cy="182" r="9" fill="#FFFFFF"/>
+  <circle cx="193" cy="208" r="4" fill="#FFFFFF" opacity="0.8"/>
+  <circle cx="305" cy="208" r="4" fill="#FFFFFF" opacity="0.8"/>
+
+  <!-- nose and mouth -->
+  <path d="M244 226 C244 218 268 218 268 226 C268 234 262 240 256 242 C250 240 244 234 244 226 Z" fill="#EE8C93"/>
+  <path d="M256 242 v8 M256 250 C250 262 236 262 230 254 M256 250 C262 262 276 262 282 254"
+        stroke="#7A4A3A" stroke-width="5" stroke-linecap="round" fill="none"/>
+
+  <!-- whiskers -->
+  <g stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="0.9">
+    <path d="M176 244 L112 232"/>
+    <path d="M176 256 L110 258"/>
+    <path d="M178 268 L118 284"/>
+    <path d="M336 244 L400 232"/>
+    <path d="M336 256 L402 258"/>
+    <path d="M334 268 L394 284"/>
+  </g>
+</svg>

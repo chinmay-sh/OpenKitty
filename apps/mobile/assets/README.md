@@ -1,5 +1,14 @@
-# OpenFuse capybara
+# OpenKitty mascot
 
-`capybara.png` is original artwork generated for OpenFuse with the built-in image-generation tool on September 16, 2026. The transparent PNG is bundled locally and used by the shared `Mascot` component. Sky, sand and lilac backgrounds preserve the avatar color preference. The asset is included under this repository's MIT license.
+`kitty.svg` is original vector artwork drawn for OpenKitty: a friendly ginger tabby kitten sitting with its tail curled. It is included under this repository's MIT license.
 
-Generation prompt: “An original friendly capybara assistant mascot, with a broad boxy rounded snout, small round ears, tiny relaxed eyes, a squat body and short legs. Sitting in a gentle three-quarter view, with warm caramel and oat tan coloring, a calm expression, a soft clay/plush finish and restrained detail readable at 48–96 pixels. Entire character centered on a transparent background. One character, no clothing, props, text, logos or watermark.”
+The PNGs are rendered from it:
+
+| File | Use |
+| --- | --- |
+| `kitty.png` (1024², transparent) | the shared `Mascot` component; sky, sand and lilac backgrounds keep the avatar color preference |
+| `icon.png` (1024², sky background) | app icon |
+| `adaptive-icon.png` (1024², transparent, art inside the safe zone) | Android adaptive icon foreground |
+| `favicon.png` (64²) | web favicon |
+
+After editing `kitty.svg`, re-render the PNGs at those sizes with any SVG renderer (for example `@resvg/resvg-js`).

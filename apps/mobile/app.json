@@ -12,11 +12,16 @@
       "bundleIdentifier": "app.openkitty.mobile"
     },
     "android": {
-      "package": "app.openkitty.mobile"
+      "package": "app.openkitty.mobile",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ECF5FA"
+      }
     },
     "web": {
       "bundler": "metro",
-      "name": "OpenKitty — your self-hosted agent"
+      "name": "OpenKitty — your self-hosted agent",
+      "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-document-picker",
@@ -37,6 +42,7 @@
           }
         }
       ]
-    ]
+    ],
+    "icon": "./assets/icon.png"
   }
 }

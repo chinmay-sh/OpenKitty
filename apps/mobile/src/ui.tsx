@@ -399,7 +399,7 @@ export function LinkRow({
     </Pressable>
   );
 }
-/** The original OpenFuse capybara mascot, shared by every assistant surface. */
+/** The OpenKitty mascot (assets/kitty.svg), shared by every assistant surface. */
 export function Mascot({
   size = 42,
   variant = "sky",
@@ -426,7 +426,7 @@ export function Mascot({
         }}
       />
       <Image
-        source={require("../assets/capybara.png")}
+        source={require("../assets/kitty.png")}
         resizeMode="contain"
         style={{ width: size, height: size }}
         accessible={false}

@@ -1,15 +1,15 @@
-# Contributing to OpenFuse
+# Contributing to OpenKitty
 
-OpenFuse is an MIT-licensed alpha. Contributions should make delegated work reliable and visible, with honest connector status and useful native interactions.
+OpenKitty is an MIT-licensed alpha. Contributions should make delegated work reliable and visible, with honest connector status and useful native interactions.
 
 ## Local development
 
-1. Fork and clone the repository. Use Node 24 LTS and pnpm 11.19.0.
-2. Run `pnpm install --frozen-lockfile`, copy `.env.example` to `.env`, and use `npx copilotkit@latest login` then `npx copilotkit@latest project select` to set the required Intelligence key.
+1. Fork and clone the repository. Use Node 22+ and pnpm 11.19.0.
+2. Run `pnpm install --frozen-lockfile` and copy `.env.example` to `.env`. Sample mode needs no keys or external accounts.
 3. Run `pnpm dev` and, in another terminal, `pnpm dev:web`.
 4. Use the fictional sample workspace for development and recordings. See [native setup](apps/mobile/README.md) for simulator/emulator builds.
 
-Never commit `.env`, `.openfuse`, browser profiles, credentials, or personal documents. Live provider testing is optional for ordinary contributions; state exactly which paths you tested.
+Never commit `.env`, `.openkitty`, browser profiles, credentials, or personal documents. Live provider testing is optional for ordinary contributions; state exactly which paths you tested.
 
 ## Checks before a pull request
 

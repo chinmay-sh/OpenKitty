@@ -6,7 +6,7 @@ For a repeatable, TypeSafe-key-free walkthrough, run the scripted sample. Its ca
 
 ## Run
 
-From the repository root, install dependencies and configure a server-only CopilotKit Intelligence project key in the private `.env` as described in [Quick start](../../README.md#quick-start). Both sample and live modes require that key for Rich Threads. The sample needs no TypeSafe key or general model provider key.
+From the repository root, install dependencies and configure the server environment in the private `.env` as described in [Self-host](../../README.md#self-host).
 
 ```sh
 pnpm --dir apps/worker exec playwright install chromium

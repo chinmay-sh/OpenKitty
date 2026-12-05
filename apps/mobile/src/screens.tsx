@@ -41,6 +41,7 @@ import type {
 import { API_URL } from "./api";
 import { browserAddress } from "./browser-address";
 import { localDateTime, startOfZonedDay, zonedInstant } from "./date-time";
+import { DevicesSection } from "./devices";
 import {
   Button,
   Card,
@@ -1361,10 +1362,8 @@ export function ConnectionsScreen({ query = "" }: { query?: string }) {
                       : "Model not configured"
                 }
               />
-              <SettingsLine
-                label="Chat history"
-                value="Stored on your server"
-              />
+              <SettingsLine label="Chat history" value="Stored on your server" />
+              <DevicesSection />
               <Button
                 small
                 icon={ArrowDownToLine}

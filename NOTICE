@@ -1,0 +1,17 @@
+OpenKitty
+Copyright OpenKitty contributors
+
+This project is derived from OpenFuse.
+
+  OpenFuse — Copyright CopilotKit, licensed under the MIT License.
+  https://github.com/CopilotKit/openfuse
+
+This project includes code adapted from Amuse.
+
+  Amuse — Copyright Replit, licensed under the Apache License, Version 2.0.
+  https://github.com/replit/amuse
+
+Source files adapted from Amuse carry a header noting that adaptation.
+
+OpenKitty is licensed under the MIT License (see LICENSE). Amuse-derived
+portions remain subject to the Apache License, Version 2.0.

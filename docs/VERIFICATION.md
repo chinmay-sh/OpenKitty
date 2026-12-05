@@ -1,5 +1,7 @@
 # Release verification
 
+> Note: this page records release verification carried over from upstream OpenFuse and is kept as history. Some surfaces it mentions (embedded PGlite, CopilotKit Intelligence Rich Threads) have since been replaced in OpenKitty.
+
 September 16, 2026 · Capybara and distinct mobile/web demos, following the agent browser release · local fictional workspace. This records exercised behavior and its limits; it does not establish that every planned capability is complete.
 
 ## Automated checks
@@ -27,7 +29,7 @@ September 16, 2026 · Capybara and distinct mobile/web demos, following the agen
 | Area | Evidence | Boundary |
 | --- | --- | --- |
 | CopilotKit chat | Real runtime streams AG-UI events; actual BuiltInAgent/TanStack AI run against a local model-protocol fixture, call server tools including a computer command, persist its receipt, save a plan, prepare an event, wait for approval, and resume from the receipt. | Live model quality and provider-account acceptance are pending. |
-| Durable work | Real PGlite restart, two-worker lease races, expired-lease recovery, cancellation, pause/resume, missing inputs, approval fairness, and saved outcomes are tested. | The server host must remain running. PGlite cannot be shared across processes; use PostgreSQL for a separate worker. |
+| Durable work | Real PGlite restart, two-worker lease races, expired-lease recovery, cancellation, pause/resume, missing inputs, approval fairness, and saved outcomes are tested. | The server host must remain running. SQLite is the OpenKitty default and serves one process; use `DATABASE_URL` with Postgres or MySQL for a separate worker. |
 | Document job | Background import → field input → new PDF → action review → sample sent receipt is tested without a client. The iPhone viewer displays the saved names and checkbox on a real two-page PDF. | Supported AcroForms only. OCR/scanned forms and some field types are not supported. |
 | Reviews | Ownership/hash/version binding, expiry, account changes, disconnects, concurrent decisions, uncertain writes, and cancellation are tested. | An already dispatched provider request may finish after cancellation. |
 | Gmail / Calendar | Real adapter code with controlled HTTP fixtures covers OAuth state races, scopes, complete MIME/threads/attachments, CRLF sends, calendar discovery, event CRUD, ETags, time zones, DST gaps, and unsupported recurrence. | No live Google credentials were supplied. A real-account acceptance run remains required. |
@@ -37,7 +39,7 @@ September 16, 2026 · Capybara and distinct mobile/web demos, following the agen
 | Goals / Tracking | Milestone validation, goal/task pausing, sample observation baseline/change/deduplication, failure backoff, and automatic pause are tested. A real public-page watch previously saved actual text. | Device push and adaptive long-term planning are not implemented. |
 | Finance | CSV parsing, exact cents, invalid/ambiguous input, and persisted artifacts are tested. A new task delegated from the iPhone menu produced income 4,200.00, spending 110.99, and remaining 4,089.01 from four sample transactions. | Imported CSV only; no bank connection. |
 | Identity / memory | Edit, persist, and forget paths are tested through the authenticated API. | Single owner per deployment. |
-| Rich Threads | Tests through the real CopilotKit runtime cover authenticated owner scoping, main-thread provisioning/recovery, pagination, rename, archive, rich tool history, provider failures, and server-only key handling. A real CopilotKit Core failure verifies that queued messages pause when the SDK emits an error but resolves its promise. | Intelligence boundary is mocked in tests. Live WebSocket persistence/replay and cross-device acceptance need a project key. |
+| Chat threads | Threads are stored in the app's own database: list, rename, archive, and history replay all work locally, with no cloud service. | The historical CopilotKit Intelligence Rich Threads row was removed along with the Intelligence integration; live multi-device acceptance for local threads remains open. |
 | OpenBot | Disabled adapter has protocol and identity contract tests against a pinned public revision, including computer gateway, takeover, refusal, and uncertain outcomes. | No live identity, routine, or computer backend bridge yet. |
 | Native / web UI | iPhone simulator and web preview have been exercised. Native acceptance covers actual task/results navigation, PDF pages, browser navigation, Linux Terminal and Files, finance, and goals. | Android is bundle-validated, not installed on a device/emulator. |
 
@@ -79,4 +81,4 @@ The [demo guide](DEMO.md) describes the native walkthrough. The CI workflow defi
 
 ## Still outside this release
 
-Health, bank, social, and WhatsApp connectors; a managed generated-tool registry; voice/media generation; automatic purchases/reservations; mobile push; multi-tenant identity; and full desktop VM isolation. See the [roadmap](../ROADMAP.md).
+Health, bank, social, and WhatsApp connectors; a managed generated-tool registry; automatic purchases/reservations; mobile push; multi-tenant identity; and full desktop VM isolation. Voice mode is in progress; see the [README](../README.md#in-progress). See the [roadmap](../ROADMAP.md).

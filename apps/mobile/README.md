@@ -1,4 +1,4 @@
-# OpenFuse mobile
+# OpenKitty mobile
 
 A shared React Native workspace for iOS, Android, and the web preview. The client uses native primitives and the CopilotKit headless hooks; the web preview renders those same screens through React Native Web.
 
@@ -6,7 +6,7 @@ A shared React Native workspace for iOS, Android, and the web preview. The clien
 
 [Recording setup](../../docs/DEMO.md)
 
-Meet OpenFuse's capybara in two different journeys: Hacker News and CopilotKit on iPhone; reading a school-trip email and researching aquarium exhibits on desktop. Results appear inline in chat, with **Take control** opening the same browser session. Send and Stop share the input pill's primary control.
+Meet OpenKitty's capybara in two different journeys: Hacker News and CopilotKit on iPhone; reading a school-trip email and researching aquarium exhibits on desktop. Results appear inline in chat, with **Take control** opening the same browser session. Send and Stop share the input pill's primary control.
 
 ## Run
 
@@ -18,9 +18,9 @@ pnpm --dir apps/mobile ios
 pnpm --dir apps/mobile android
 ```
 
-The default API is `http://localhost:8787`, or `http://10.0.2.2:8787` on the Android emulator. Set `EXPO_PUBLIC_API_URL` to your reachable server URL for a physical device or deployment. Live mode asks for the server access key; local mode opens the fictional workspace automatically. Tokens stay in memory.
+The default API is `http://localhost:8787`, or `http://10.0.2.2:8787` on the Android emulator. Set `EXPO_PUBLIC_API_URL` to your reachable server URL for a physical device or deployment; it is baked in at build time. The sign-in screen also has a **Server address** field, so one build can point at any server. Live mode asks for the server access key; local mode opens the fictional workspace automatically. Device sessions last 30 days and slide with use; **Settings** lists signed-in devices and can revoke each one.
 
-PDFs use `react-native-pdf` and `react-native-blob-util` in an Expo **development build**. Expo Go does not include these native modules. The config plugins in `app.json` configure the native projects. Web uses the browser’s real PDF reader, with page/zoom controls and download/print access. PDF form fields save a new server artifact.
+PDFs use `react-native-pdf` and `react-native-blob-util` in an Expo **development build**. Expo Go does not include these native modules. The config plugins in `app.json` configure the native projects. Web uses the browser’s real PDF reader, with page/zoom controls and download/print access. PDF form fields save a new server artifact. For a standalone release APK, see [the self-hosting guide](../../docs/SELF-HOSTING.md#android-app).
 
 ## Checks
 
@@ -37,7 +37,7 @@ The `build:ios` and `build:android` commands validate and export platform JavaSc
 ## Behavior
 
 - Chat, Activity, Ideas, Goals and Apps are the primary navigation. Tasks, timelines and notifications refresh from the durable server state. Apps contains Mail, Calendar, Browser, Files and Connections.
-- Drafts are saved in OpenFuse and can be reopened from Mail. Mail attachments import into Files before reading.
+- Drafts are saved in OpenKitty and can be reopened from Mail. Mail attachments import into Files before reading.
 - Calendar edits preserve named time zones. Date entry rejects nonexistent times at daylight-saving transitions.
 - Sending mail and creating, changing, or deleting events require a stored proposal and an explicit review decision. Editing a proposal declines the previous version, then opens a new draft.
 - Chat restores/saves AG-UI conversation messages, renders frontend tool cards, and supports interruption, retry, and document references.

@@ -1,0 +1,141 @@
+# Self-hosting OpenKitty
+
+OpenKitty runs on your own server with no cloud account. Chat threads, tasks, documents, and browser sessions live in your own database. This guide covers Docker, databases, remote access, voice, the Android app, and running without Docker.
+
+## Quick start with Docker
+
+Requires Docker with Compose. Generate two secrets:
+
+```sh
+OPENKITTY_ACCESS_KEY=$(openssl rand -base64 32)   # at least 24 characters
+TOKEN_ENCRYPTION_KEY=$(openssl rand -base64 32)   # 32 random bytes, base64-encoded
+```
+
+Create a `.env` in the repository root:
+
+```dotenv
+WORKSPACE_MODE=live
+OPENKITTY_ACCESS_KEY=<generated key>
+TOKEN_ENCRYPTION_KEY=<generated key>
+```
+
+`WORKSPACE_MODE=live` is required inside Docker because the server binds beyond loopback. Then:
+
+```sh
+docker compose up --build -d
+```
+
+The API and web app run at **http://127.0.0.1:8787**. Health check: `http://127.0.0.1:8787/api/health`. Sign in with your `OPENKITTY_ACCESS_KEY`.
+
+## Choose a database
+
+SQLite is the default and needs no configuration: the database is a single file at `DATA_DIR/openkitty.db` (the `openkitty-data` volume in Docker).
+
+To use a client/server database instead, set `DATABASE_URL` in `.env` and start the matching profile:
+
+| Engine | Profile | `DATABASE_URL` |
+| --- | --- | --- |
+| SQLite (default) | — | unset, or `sqlite:/path/to/file.db` |
+| Postgres | `postgres` | `postgres://openkitty:openkitty@postgres:5432/openkitty` |
+| MySQL 8 | `mysql` | `mysql://openkitty:openkitty@mysql:3306/openkitty?allowPublicKeyRetrieval=true` |
+
+```sh
+docker compose --profile postgres up --build -d
+```
+
+After changing `DATABASE_URL`, restart the `openkitty` service. The `allowPublicKeyRetrieval` flag is needed for MySQL 8 password authentication without TLS on a private network. The compose credentials are defaults from `compose.yaml`; change them and the URL together if you customize.
+
+## Remote access
+
+Both options below terminate HTTPS for you. For either one, set in `.env` and restart:
+
+```dotenv
+PUBLIC_API_URL=https://<your hostname>
+TRUST_PROXY=true
+```
+
+The API sends an SSE keepalive every 15 seconds so tunnels do not drop long replies.
+
+### Tailscale
+
+1. Start the sidecar: `docker compose --profile tailscale up --build -d` with `TS_AUTHKEY` in `.env` (from the Tailscale admin console).
+2. The node serves HTTPS at `https://openkitty.<tailnet>.ts.net` (config in [infra/tailscale/serve.json](infra/tailscale/serve.json)).
+3. Set `PUBLIC_API_URL=https://openkitty.<tailnet>.ts.net` and `TRUST_PROXY=true`.
+
+### Cloudflare Tunnel
+
+1. In Cloudflare Zero Trust, create a tunnel and copy its token to `TUNNEL_TOKEN` in `.env`.
+2. Set the tunnel's public hostname service to `http://openkitty:8787`.
+3. Start it: `docker compose --profile cloudflare up --build -d`.
+4. Set `PUBLIC_API_URL=https://<your hostname>` and `TRUST_PROXY=true`.
+
+Optional: put Cloudflare Access in front of the tunnel for an extra login layer.
+
+## Browser worker
+
+The browser profile runs Playwright/Chromium as a separate hardened container (no host port; reachable only on the compose network):
+
+```sh
+docker compose --profile browser up --build -d
+```
+
+Set in `.env`:
+
+```dotenv
+BROWSER_WORKER_URL=http://browser:8790
+WORKER_TOKEN=<32+ random characters, shared with the worker>
+```
+
+Without this profile, chat, drafts, and tasks still work; page reads, screenshots, and **Take control** do not. See [apps/worker/README.md](../apps/worker/README.md) for the worker's API and network boundary.
+
+## Voice
+
+Speech-to-text and text-to-speech are configured separately in `.env`:
+
+- `STT_PROVIDER` / `TTS_PROVIDER`: `openai-compatible` | `gemini` | `deepgram` | `device` (TTS only: the phone speaks the reply) | `off`
+- Per side: `STT_BASE_URL`, `STT_API_KEY`, `STT_MODEL` and `TTS_BASE_URL`, `TTS_API_KEY`, `TTS_MODEL`, `TTS_VOICE`
+
+Defaults: `openai-compatible` when `OPENAI_API_KEY` is set (`gpt-4o-mini-transcribe` / `gpt-4o-mini-tts`, voice `alloy`); otherwise STT off and TTS device. Gemini uses `GOOGLE_API_KEY` or `GEMINI_API_KEY` (`gemini-2.5-flash` / `gemini-2.5-flash-preview-tts`, voice `Kore`). Deepgram uses `DEEPGRAM_API_KEY` (`nova-3` / `aura-2-thalia-en`).
+
+Example with Groq:
+
+```dotenv
+STT_PROVIDER=openai-compatible
+STT_BASE_URL=https://api.groq.com/openai/v1
+STT_API_KEY=gsk_...
+STT_MODEL=whisper-large-v3-turbo
+```
+
+A self-hosted OpenAI-compatible server (e.g. Speaches/faster-whisper or Kokoro) works the same way; the API key is optional there. A shared key such as `OPENAI_API_KEY` is never sent to an overridden `*_BASE_URL` — set `STT_API_KEY` / `TTS_API_KEY` explicitly.
+
+## Android app
+
+Build a standalone APK (needs the Android SDK and JDK 17; Expo Go does not work because `react-native-pdf` needs a native build):
+
+```sh
+cd apps/mobile
+npx expo prebuild -p android
+cd android
+./gradlew assembleRelease
+```
+
+`EXPO_PUBLIC_API_URL` sets the default server address at build time; it can be changed later on the sign-in screen's **Server address** field, so one APK works with any server. Install on a phone or emulator:
+
+```sh
+adb install apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+```
+
+Sign in with your server URL and access key. Device sessions last 30 days and slide with use; **Settings** lists signed-in devices and can revoke each one.
+
+## Run without Docker
+
+Requires Node 22+ and pnpm 11.19.0:
+
+```sh
+pnpm install
+cp .env.example .env
+pnpm dev        # API on http://localhost:8787
+pnpm dev:web    # web app on http://localhost:8081
+```
+
+Sample mode stays on loopback with fictional data. For live Google mail/calendar, set `WORKSPACE_MODE=live`, `OPENKITTY_ACCESS_KEY`, `TOKEN_ENCRYPTION_KEY`, and the Google OAuth client variables in `.env`; see the comments in [.env.example](../.env.example).

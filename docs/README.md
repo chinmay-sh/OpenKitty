@@ -1,10 +1,8 @@
-# OpenFuse documentation
+# OpenKitty documentation
 
-## Watch OpenFuse
+## Self-hosting
 
-[Recording notes and reproduction](DEMO.md)
-
-The demos follow a request from chat to the agent's inline browser, then show how to take control of that session. The composer uses one control for sending and stopping a reply.
+- [Self-hosting guide](SELF-HOSTING.md) — Docker quick start, databases, remote access, voice, Android app.
 
 ## Guides
 
@@ -12,7 +10,7 @@ The demos follow a request from chat to the agent's inline browser, then show ho
 - [Native iOS / Android / web setup](../apps/mobile/README.md)
 - [Browser worker, API, persistence, and network boundary](../apps/worker/README.md)
 - [Linux computer, terminal, and workspace files](COMPUTER.md)
-- [CopilotKit Rich Threads](RICH-THREADS.md)
+- [Telemetry note](TELEMETRY.md)
 - [Interaction design and conversation behavior](EXPERIENCE.md)
 - [OpenBot integration contract](OPENBOT-INTEGRATION.md)
 - [Feature inventory](FEATURES.md)

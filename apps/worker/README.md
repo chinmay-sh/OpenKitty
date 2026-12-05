@@ -1,6 +1,6 @@
-# OpenFuse browser worker
+# OpenKitty browser worker
 
-An independent Node/Playwright service for the OpenFuse server. There is no OpenBot dependency. The server owns app authentication and user ownership; this worker accepts requests only from a trusted server holding `WORKER_TOKEN`.
+An independent Node/Playwright service for the OpenKitty server. There is no OpenBot dependency. The server owns app authentication and user ownership; this worker accepts requests only from a trusted server holding `WORKER_TOKEN`.
 
 ## Run
 
@@ -10,7 +10,7 @@ Set the same random `WORKER_TOKEN` (at least 32 characters) in the server and th
 docker compose --profile browser up --build -d
 ```
 
-Set the server's worker URL to `http://127.0.0.1:8790`. The host port binds only to loopback. If the server is later containerized on the same Compose network, use `http://browser-worker:8790`. Never send the worker token to a browser or mobile client.
+Set the server's worker URL to `http://127.0.0.1:8790`. The host port binds only to loopback. If the server is containerized on the same Compose network, use `http://browser:8790` instead (the `browser` profile in the root `compose.yaml` has no published host port). Never send the worker token to a browser or mobile client.
 
 The image includes matching Playwright and Chromium versions. The Docker build uses the worker’s own npm lockfile. Local development uses the root pnpm workspace: run `pnpm install --frozen-lockfile`, then follow the local development commands below.
 
@@ -94,4 +94,4 @@ pnpm --dir apps/worker exec playwright install chromium
 pnpm dev:browser
 ```
 
-The local worker binds to `127.0.0.1:8790` and stores profiles in `.openfuse/browser-profiles` by default. Docker sets `WORKER_HOST=0.0.0.0` inside its container; Compose publishes only the loopback host port. `WORKER_DATA_DIR` selects another private profile directory.
+The local worker binds to `127.0.0.1:8790` and stores profiles in `.openkitty/browser-profiles` by default. Docker sets `WORKER_HOST=0.0.0.0` inside its container; Compose publishes only the loopback host port. `WORKER_DATA_DIR` selects another private profile directory.

@@ -1,6 +1,7 @@
 import "./config.ts";
 import { HttpAgent } from "@ag-ui/client";
 import {
+  type AgentRunner,
   type AgentsFactory,
   CopilotRuntime,
   createCopilotHonoHandler,
@@ -28,6 +29,7 @@ export function makeRuntime(
   config: Config,
   service: AgentService,
   auth: Auth,
+  runner: AgentRunner,
 ) {
   // Built on first use, then shared so live mode reuses one TypeSafe client across requests.
   let jevAdapter: JevAdapter | undefined;
@@ -53,8 +55,6 @@ export function makeRuntime(
               sharedJevAdapter(),
             ),
   });
-  const runtime = new CopilotRuntime({
-    agents,
-  });
+  const runtime = new CopilotRuntime({ agents, runner });
   return createCopilotHonoHandler({ runtime, basePath: "/api/copilotkit" });
 }

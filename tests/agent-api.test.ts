@@ -99,6 +99,34 @@ test("the main thread survives reopening and concurrent initialization", async (
   assert.equal(await db.get("other-user", "conversation-settings", "main"), null);
 });
 
+test("threads can be listed, created, renamed, archived and deleted", async () => {
+  const call = async (path: string, method = "GET", body?: unknown) => {
+    const response = await server.app.request(path, {
+      method,
+      headers: { ...headers(), "Content-Type": "application/json" },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    return { status: response.status, body: await response.json() };
+  };
+  assert.equal((await server.app.request("/api/threads")).status, 401);
+  const main = (await call("/api/main-thread")).body.threadId;
+  const id = "5b0c9a3e-1f2d-4c5b-8a7e-6d4c3b2a1f00";
+  assert.equal((await call("/api/threads", "POST", { id, name: "Trip" })).status, 201);
+  assert.equal((await call("/api/threads", "POST", { id })).status, 200, "idempotent create");
+  const listed = (await call("/api/threads")).body;
+  assert.deepEqual(listed.threads.map((t: { id: string }) => t.id).sort(), [id, main].sort());
+  assert.equal(listed.nextCursor, null);
+  assert.equal((await call("/api/threads?limit=1")).body.nextCursor, "1");
+  assert.equal((await call(`/api/threads/${id}`, "PATCH", { name: "Paris" })).body.name, "Paris");
+  await call(`/api/threads/${id}`, "PATCH", { archived: true });
+  assert.equal((await call("/api/threads")).body.threads.length, 1);
+  assert.equal((await call("/api/threads?includeArchived=true")).body.threads.length, 2);
+  assert.equal((await call(`/api/threads/${id}`, "PATCH", { owner: "x" })).status, 422);
+  assert.equal((await call(`/api/threads/${main}`, "DELETE")).status, 409);
+  assert.equal((await call(`/api/threads/${id}`, "DELETE")).status, 200);
+  assert.equal((await call(`/api/threads/${id}`, "PATCH", { name: "gone" })).status, 404);
+});
+
 test("task detail and controls stay scoped to the authenticated owner", async () => {
   const task = await read<AgentTask>(
     "/tasks",

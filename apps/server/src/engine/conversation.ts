@@ -30,7 +30,7 @@ export class ConversationAgent extends AbstractAgent {
   constructor(
     private readonly config: Config,
     private readonly service: AgentService,
-    private readonly owner: string,
+    readonly owner: string,
     private readonly jevAdapter: JevAdapter | undefined = createJevAdapter(config),
   ) {
     super({ agentId: "default" });

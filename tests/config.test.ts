@@ -6,22 +6,10 @@ import { test } from "node:test";
 import {
   accessKeyFromEnv,
   browserWorkerUrl,
-  type Config,
   defaultDataDir,
   readConfig,
   shadowedEnvKeys,
 } from "../apps/server/src/config.ts";
-
-const sampleConfig: Config = {
-  mode: "sample",
-  port: 8787,
-  host: "127.0.0.1",
-  publicUrl: "http://localhost:8787",
-  dataDir: ".openfuse",
-  agentBackend: "sample",
-  googleRedirectUri: "http://localhost:8787/api/google/callback",
-  allowedOrigins: ["http://localhost:8081"],
-};
 
 test("SDK telemetry is disabled by default", async () => {
   await import("../apps/server/src/config.ts");

@@ -1,6 +1,5 @@
 import "./config.ts";
 import { randomUUID } from "node:crypto";
-import { MessageSchema } from "@ag-ui/core";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
@@ -24,6 +23,7 @@ import { AppError } from "./errors.ts";
 import { Files } from "./files.ts";
 import { GoogleAuth } from "./google-auth.ts";
 import { rateLimit } from "./rate-limit.ts";
+import { newThread, SqlAgentRunner, type ThreadRecord } from "./threads.ts";
 import { WorkspaceService } from "./workspace.ts";
 
 export async function createApp(
@@ -46,7 +46,8 @@ export async function createApp(
   const browser = new BrowserService(db, config, auth, files);
   const computer = new ComputerService(db, config, options.docker);
   const agent = new AgentService(db, config, workspace, files, actions, browser, computer);
-  const runtime = makeRuntime(config, agent, auth);
+  const runner = new SqlAgentRunner(db);
+  const runtime = makeRuntime(config, agent, auth, runner);
   const app = new Hono<{ Variables: { owner: string } }>();
   const origins = new Set([...config.allowedOrigins, new URL(config.publicUrl).origin]);
   app.use("*", async (c, next) => {
@@ -220,16 +221,71 @@ export async function createApp(
     });
     const main = await db.get<{ threadId: string }>(owner, "conversation-settings", "main");
     if (!main) throw new AppError("Main conversation could not be loaded", 503);
+    await db.insertIfAbsent(
+      owner,
+      "threads",
+      newThread(main.threadId, { name: "Main", isMain: true }),
+    );
     return c.json({ threadId: main.threadId, existing: true });
   });
-  app.get("/api/conversation", async (c) =>
-    c.json((await db.get(c.get("owner"), "conversations", "default")) ?? { messages: [] }),
-  );
-  app.put("/api/conversation", async (c) => {
-    const body = await c.req.json();
-    const messages = z.array(z.unknown()).max(1000).parse(body.messages);
-    for (const message of messages) MessageSchema.parse(message);
-    await db.put(c.get("owner"), "conversations", { id: "default", messages });
+  app.get("/api/threads", async (c) => {
+    const query = z
+      .object({
+        includeArchived: z.enum(["true", "false"]).optional(),
+        limit: z.coerce.number().int().min(1).max(100).default(20),
+        cursor: z.coerce.number().int().min(0).default(0),
+      })
+      .parse(c.req.query());
+    const all = (await db.list<ThreadRecord>(c.get("owner"), "threads"))
+      .filter((thread) => query.includeArchived === "true" || !thread.archived)
+      .sort((a, b) => (b.lastRunAt ?? b.createdAt).localeCompare(a.lastRunAt ?? a.createdAt));
+    const end = query.cursor + query.limit;
+    return c.json({
+      threads: all.slice(query.cursor, end),
+      nextCursor: end < all.length ? String(end) : null,
+    });
+  });
+  const threadId = z.string().uuid();
+  app.post("/api/threads", async (c) => {
+    const body = z
+      .object({ id: threadId.optional(), name: z.string().trim().max(200).optional() })
+      .parse(await c.req.json().catch(() => ({})));
+    const thread = newThread(body.id ?? randomUUID(), { name: body.name || null });
+    const created = await db.insertIfAbsent(c.get("owner"), "threads", thread);
+    return c.json(
+      created ?? (await db.get(c.get("owner"), "threads", thread.id)),
+      created ? 201 : 200,
+    );
+  });
+  app.patch("/api/threads/:id", async (c) => {
+    const id = threadId.parse(c.req.param("id"));
+    const patch = z
+      .object({
+        name: z.string().trim().min(1).max(200).optional(),
+        archived: z.boolean().optional(),
+      })
+      .strict()
+      .parse(await c.req.json());
+    const updated = await db.compareAndSwap(
+      c.get("owner"),
+      "threads",
+      id,
+      {},
+      {
+        ...patch,
+        updatedAt: new Date().toISOString(),
+      },
+    );
+    if (!updated) throw new AppError("Thread not found", 404);
+    return c.json(updated);
+  });
+  app.delete("/api/threads/:id", async (c) => {
+    const id = threadId.parse(c.req.param("id"));
+    const thread = await db.get<ThreadRecord>(c.get("owner"), "threads", id);
+    if (!thread) throw new AppError("Thread not found", 404);
+    if (thread.isMain) throw new AppError("The main conversation cannot be deleted", 409);
+    await runner.deleteThread(id);
+    await db.remove(c.get("owner"), "threads", id);
     return c.json({ ok: true });
   });
   app.post("/api/files", async (c) => {

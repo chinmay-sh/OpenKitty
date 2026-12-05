@@ -1,4 +1,3 @@
-import { useThreads } from "@copilotkit/react-native/headless";
 import {
   Archive,
   CalendarDays,
@@ -9,8 +8,17 @@ import {
   RefreshCw,
   Settings2,
 } from "lucide-react-native";
-import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import type { FuseApi } from "./api";
 import { Button, colors, ErrorNotice, Field, LinkRow, Sheet, s } from "./ui";
 import { useWorkspace } from "./workspace";
 
@@ -22,6 +30,76 @@ function newThreadId() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 export type Selection = { id: string; existing: boolean };
+type Thread = { id: string; name: string | null; archived: boolean };
+
+/** Thread list backed by the server's /api/threads routes (replaces CopilotKit Intelligence threads). */
+function useLocalThreads(api: FuseApi, enabled: boolean, limit: number) {
+  const [threads, setThreads] = useState<Thread[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [isLoading, setLoading] = useState(enabled);
+  const [isFetchingMoreThreads, setFetchingMore] = useState(false);
+  const [isMutating, setMutating] = useState(false);
+  const [error, setError] = useState<Error>();
+  const [fetchMoreError, setFetchMoreError] = useState<Error>();
+  const page = useCallback(
+    (from: string | null) =>
+      api.request<{ threads: Thread[]; nextCursor: string | null }>(
+        `/api/threads?includeArchived=true&limit=${limit}${from ? `&cursor=${from}` : ""}`,
+      ),
+    [api, limit],
+  );
+  const refetchThreads = useCallback(() => {
+    setLoading(true);
+    setError(undefined);
+    page(null)
+      .then((result) => {
+        setThreads(result.threads);
+        setCursor(result.nextCursor);
+      })
+      .catch((e) => setError(e instanceof Error ? e : new Error(String(e))))
+      .finally(() => setLoading(false));
+  }, [page]);
+  useEffect(() => {
+    if (enabled) refetchThreads();
+  }, [enabled, refetchThreads]);
+  async function update(id: string, patch: Partial<Thread>) {
+    setMutating(true);
+    try {
+      const saved = await api.request<Thread>(`/api/threads/${id}`, patch, "PATCH");
+      setThreads((items) => items.map((item) => (item.id === id ? saved : item)));
+    } finally {
+      setMutating(false);
+    }
+  }
+  return {
+    threads,
+    isLoading,
+    error,
+    refetchThreads,
+    isMutating,
+    renameThread: (id: string, name: string) => update(id, { name }),
+    archiveThread: (id: string) => update(id, { archived: true }),
+    unarchiveThread: (id: string) => update(id, { archived: false }),
+    hasMoreThreads: cursor !== null,
+    isFetchingMoreThreads,
+    fetchMoreError,
+    fetchMoreThreads: () => {
+      if (!cursor) return;
+      setFetchingMore(true);
+      setFetchMoreError(undefined);
+      page(cursor)
+        .then((result) => {
+          setThreads((items) => [
+            ...items,
+            ...result.threads.filter((t) => !items.some((item) => item.id === t.id)),
+          ]);
+          setCursor(result.nextCursor);
+        })
+        .catch((e) => setFetchMoreError(e instanceof Error ? e : new Error(String(e))))
+        .finally(() => setFetchingMore(false));
+    },
+  };
+}
 const ThreadContext = createContext<{
   enabled: boolean;
   selection: Selection;
@@ -111,8 +189,8 @@ export function ThreadsSheet({ onClose }: { onClose: () => void }) {
     select,
     start,
   } = useFuseThread();
-  const { workspace, open, navigate, refresh } = useWorkspace();
-  const threads = useThreads({ agentId: "default", enabled, includeArchived: true, limit: 20 });
+  const { workspace, open, navigate, refresh, api } = useWorkspace();
+  const threads = useLocalThreads(api, enabled, 20);
   const [editing, setEditing] = useState<string>();
   const [name, setName] = useState("");
   const [error, setError] = useState("");

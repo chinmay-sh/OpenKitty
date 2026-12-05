@@ -25,6 +25,7 @@ import type {
 } from "../../../../packages/domain/src/index.ts";
 import type { ActionService } from "../actions.ts";
 import type { BrowserService } from "../browser.ts";
+import { ChatArtifacts } from "../chat-artifacts.ts";
 import { ComputerService } from "../computer.ts";
 import type { Config } from "../config.ts";
 import type { Store } from "../db.ts";
@@ -33,6 +34,7 @@ import type { Files } from "../files.ts";
 import { backgroundFailure } from "../log.ts";
 import { McpService } from "../mcp.ts";
 import { SearchService } from "../search.ts";
+import { SkillsService } from "../skills.ts";
 import { Usage } from "../usage.ts";
 import { Vault } from "../vault.ts";
 import type { WorkspaceService } from "../workspace.ts";
@@ -59,6 +61,8 @@ export class AgentService {
   readonly usage: Usage;
   readonly vault: Vault;
   readonly mcp: McpService;
+  readonly skills: SkillsService;
+  readonly artifacts: ChatArtifacts;
   private maintenance?: ReturnType<typeof setInterval>;
   private refreshing = false;
   constructor(
@@ -74,6 +78,8 @@ export class AgentService {
     this.usage = new Usage(db);
     this.vault = new Vault(db, config.encryptionKey);
     this.mcp = new McpService(db, config.encryptionKey);
+    this.skills = new SkillsService(db);
+    this.artifacts = new ChatArtifacts(db);
     this.worker = new TaskWorker(db, (owner, task, context) => this.execute(owner, task, context), {
       settled: (owner, task) => this.publishOutcome(owner, task),
       paused: (owner) => this.usage.exceeded(owner),

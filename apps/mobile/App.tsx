@@ -34,6 +34,7 @@ import {
 import { AgentWorkspaceProvider, useAgentWorkspace } from "./src/agent-workspace";
 import { API_URL, createSession, DEFAULT_API_URL, FuseApi, setApiUrl } from "./src/api";
 import { ChatScreen, WorkspaceTools } from "./src/chat";
+import { ChatArtifactTools } from "./src/chat-artifacts";
 import { ComputerEntry } from "./src/computer";
 import { ComputerDraftProvider } from "./src/computer-drafts";
 import { Details } from "./src/details";
@@ -329,6 +330,7 @@ function WorkspaceShell({
   return (
     <>
       <WorkspaceTools />
+      <ChatArtifactTools />
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }} edges={["top", "bottom"]}>
         <View style={{ flex: 1, width: "100%", maxWidth: 760, alignSelf: "center" }}>
           <View

@@ -57,7 +57,9 @@ No database to install, no keys to generate by hand: data lives in SQLite inside
 
 | | |
 | --- | --- |
-| 💬 **Chat that keeps going** | Streamed replies, side chats with their own context, history that survives restarts, follow-up queue, stop anytime. |
+| 💬 **Chat that keeps going** | Streamed replies, side chats with their own context, history that survives restarts, follow-up queue, stop anytime. Delete side chats or clear the main chat without touching memory. |
+| ✨ **Skills** | Import Agent Skills (folders with a `SKILL.md`) from any public GitHub repo, in Settings or by asking in chat. The agent can also save its own. Skill scripts run on the Linux computer, which ships with PDF, Word, PowerPoint and Excel libraries. |
+| 🖼️ **Artifacts** | The agent makes interactive pages and documents you open right in the chat (sandboxed, no network). |
 | 🧰 **Delegated work** | Durable background tasks with plans, progress, pause/resume/retry, and approvals. Goals, milestones and page watches. |
 | 🌐 **Web & computer** | Web search (TinyFish or Parallel), a persistent Chromium the agent can drive (and you can take over), plus an optional isolated Linux computer. |
 | 📬 **Mail & calendar** | Gmail and Google Calendar: search, read, draft. Every send or calendar change waits for your review. |

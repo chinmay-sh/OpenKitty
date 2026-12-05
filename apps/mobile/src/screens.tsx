@@ -56,6 +56,7 @@ import { loadEngineAvailability } from "./gemini-live";
 import { McpSection } from "./mcp";
 import { PermissionsSection } from "./permissions";
 import { loadPreference, savePreference } from "./session-store";
+import { SkillsSection } from "./skills";
 import {
   Button,
   Card,
@@ -1266,6 +1267,14 @@ export function ConnectionsScreen({ query = "" }: { query?: string }) {
       group: "mcp",
     },
     {
+      id: "skills",
+      name: "Skills",
+      icon: Sparkles,
+      color: "#B7791F",
+      connected: false,
+      group: "skills",
+    },
+    {
       id: "settings",
       name: "Settings & security",
       icon: ShieldCheck,
@@ -1334,7 +1343,7 @@ export function ConnectionsScreen({ query = "" }: { query?: string }) {
                     >
                       {row.group === "google"
                         ? "Connect"
-                        : row.group === "mcp" || row.group === "settings"
+                        : row.group === "mcp" || row.group === "skills" || row.group === "settings"
                           ? "Open"
                           : "Setup"}
                     </Text>
@@ -1353,14 +1362,18 @@ export function ConnectionsScreen({ query = "" }: { query?: string }) {
               ? "Google connections"
               : selected === "mcp"
                 ? "Custom tools (MCP)"
-                : "Settings & security"
+                : selected === "skills"
+                  ? "Skills"
+                  : "Settings & security"
           }
           subtitle={
             selected === "google"
               ? google?.account
               : selected === "mcp"
                 ? "Tools from MCP servers"
-                : undefined
+                : selected === "skills"
+                  ? "Instructions and scripts your agent can use"
+                  : undefined
           }
           onClose={() => setSelected(undefined)}
         >
@@ -1397,6 +1410,8 @@ export function ConnectionsScreen({ query = "" }: { query?: string }) {
             </View>
           ) : selected === "mcp" ? (
             <McpSection />
+          ) : selected === "skills" ? (
+            <SkillsSection />
           ) : (
             <View style={{ gap: 18 }}>
               <SettingsLine

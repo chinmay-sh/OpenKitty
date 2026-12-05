@@ -24,6 +24,11 @@ const persistentTools = new Set([
   "delegate_task",
   "api_request",
   "add_mcp_server",
+  // Deleting saved state and installing instructions are just as durable.
+  "forget_memory",
+  "cancel_scheduled",
+  "save_skill",
+  "import_skills",
 ]);
 
 export const minimumWatchIntervalMinutes = 15;

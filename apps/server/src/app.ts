@@ -285,6 +285,42 @@ export async function createApp(
   app.post("/api/mcp/:id/test", async (c) =>
     c.json(await agent.mcp.test(c.get("owner"), c.req.param("id"))),
   );
+  app.get("/api/skills", async (c) => c.json({ skills: await agent.skills.list(c.get("owner")) }));
+  app.post("/api/skills/import", async (c) => {
+    const body = z
+      .object({
+        url: z.url().max(2048),
+        names: z.array(z.string().trim().min(1).max(60)).max(50).optional(),
+      })
+      .parse(await c.req.json());
+    return c.json(await agent.skills.importFromGithub(c.get("owner"), body.url, body.names));
+  });
+  app.patch("/api/skills/:id", async (c) => {
+    const body = z
+      .object({ enabled: z.boolean() })
+      .strict()
+      .parse(await c.req.json());
+    const { instructions: _, ...skill } = await agent.skills.setEnabled(
+      c.get("owner"),
+      c.req.param("id"),
+      body.enabled,
+    );
+    return c.json(skill);
+  });
+  app.delete("/api/skills/:id", async (c) => {
+    await agent.skills.remove(c.get("owner"), c.req.param("id"));
+    return c.json({ ok: true });
+  });
+  app.get("/api/artifacts", async (c) =>
+    c.json({ artifacts: await agent.artifacts.list(c.get("owner")) }),
+  );
+  app.get("/api/artifacts/:id", async (c) =>
+    c.json(await agent.artifacts.get(c.get("owner"), c.req.param("id"))),
+  );
+  app.delete("/api/artifacts/:id", async (c) => {
+    await agent.artifacts.remove(c.get("owner"), c.req.param("id"));
+    return c.json({ ok: true });
+  });
   app.get("/api/grants", async (c) =>
     c.json({ grants: await db.list(c.get("owner"), "grants"), options: grantOptions }),
   );

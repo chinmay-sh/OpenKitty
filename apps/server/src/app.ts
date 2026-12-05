@@ -224,6 +224,22 @@ export async function createApp(
       await actions.decide(c.get("owner"), c.req.param("id"), body.hash, body.decision, body.grant),
     );
   });
+  app.get("/api/vault", async (c) => c.json({ secrets: await agent.vault.list(c.get("owner")) }));
+  app.post("/api/vault", async (c) => {
+    const body = z
+      .object({
+        label: z.string().trim().min(1).max(80),
+        secret: z.string().min(1).max(8000),
+        host: z.string().trim().min(1).max(253),
+        confirmedHost: z.string().trim().min(1).max(253),
+      })
+      .parse(await c.req.json());
+    return c.json(await agent.vault.add(c.get("owner"), body), 201);
+  });
+  app.delete("/api/vault/:id", async (c) => {
+    await agent.vault.remove(c.get("owner"), c.req.param("id"));
+    return c.json({ ok: true });
+  });
   app.get("/api/grants", async (c) =>
     c.json({ grants: await db.list(c.get("owner"), "grants"), options: grantOptions }),
   );

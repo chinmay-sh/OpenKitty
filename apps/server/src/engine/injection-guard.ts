@@ -8,11 +8,19 @@ const untrustedReaders = new Set([
   "read_mail_thread",
   "search_web",
   "browse_web",
+  "api_request",
 ]);
 const isUntrustedReader = (name: string) => untrustedReaders.has(name) || name.includes("computer");
 
 /** Tools that persist memory or schedule future work, which injected text must not trigger. */
-const persistentTools = new Set(["remember_fact", "watch_page", "create_goal", "delegate_task"]);
+// api_request is here too: after reading untrusted text, a call that spends a saved secret waits.
+const persistentTools = new Set([
+  "remember_fact",
+  "watch_page",
+  "create_goal",
+  "delegate_task",
+  "api_request",
+]);
 
 export const minimumWatchIntervalMinutes = 15;
 
@@ -31,40 +39,40 @@ type Tool = { name: string; execute?: (args: never) => Promise<unknown> };
  */
 export function guardTools<T extends Tool>(tools: T[], messages: Message[]): T[] {
   const turnStart = messages.findLastIndex((message) => message.role === "user");
-  let tainted = messages
+  const readsThisTurn = messages
     .slice(turnStart + 1)
-    .some((message) =>
-      (message as { toolCalls?: { function: { name: string } }[] }).toolCalls?.some((call) =>
-        isUntrustedReader(call.function.name),
-      ),
-    );
+    .flatMap(
+      (message) => (message as { toolCalls?: { function: { name: string } }[] }).toolCalls ?? [],
+    )
+    .map((call) => call.function.name)
+    .filter(isUntrustedReader);
+  let tainted = readsThisTurn.length > 0;
+  // Secrets only reach their bound host, so api_request is held only by other untrusted reads.
+  let taintedForApi = readsThisTurn.some((name) => name !== "api_request");
   return tools.map((tool) => {
     const execute = tool.execute as ((args: unknown) => Promise<unknown>) | undefined;
-    if (!execute) return tool;
-    if (isUntrustedReader(tool.name))
-      return {
-        ...tool,
-        execute: async (args: unknown) => {
+    const reads = isUntrustedReader(tool.name);
+    const persists = persistentTools.has(tool.name);
+    if (!execute || (!reads && !persists)) return tool;
+    return {
+      ...tool,
+      execute: async (args: unknown) => {
+        if (persists && (tool.name === "api_request" ? taintedForApi : tainted))
+          return heldForConfirmation;
+        if (reads) {
           tainted = true;
-          return execute(args);
-        },
-      };
-    if (persistentTools.has(tool.name))
-      return {
-        ...tool,
-        execute: async (args: unknown) => {
-          if (tainted) return heldForConfirmation;
-          // Agent-created watches never poll faster than every 15 minutes.
-          if (tool.name === "watch_page" && args && typeof args === "object") {
-            const interval = (args as { intervalMinutes?: number }).intervalMinutes ?? 0;
-            return execute({
-              ...args,
-              intervalMinutes: Math.max(minimumWatchIntervalMinutes, interval),
-            });
-          }
-          return execute(args);
-        },
-      };
-    return tool;
+          if (tool.name !== "api_request") taintedForApi = true;
+        }
+        // Agent-created watches never poll faster than every 15 minutes.
+        if (tool.name === "watch_page" && args && typeof args === "object") {
+          const interval = (args as { intervalMinutes?: number }).intervalMinutes ?? 0;
+          return execute({
+            ...args,
+            intervalMinutes: Math.max(minimumWatchIntervalMinutes, interval),
+          });
+        }
+        return execute(args);
+      },
+    };
   });
 }

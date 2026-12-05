@@ -24,7 +24,10 @@ export interface Skill {
 }
 export type SkillSummary = Omit<Skill, "instructions" | "files"> & { fileCount: number };
 
-const limits = { skills: 50, files: 40, fileBytes: 200_000, skillBytes: 1_000_000 };
+const limits = { skills: 50, files: 120, fileBytes: 200_000, skillBytes: 3_000_000 };
+// Instructions and scripts matter more than bundled data (e.g. XML schemas), so they go first.
+const importance = (path: string) =>
+  /\.(md|txt|py|js|mjs|ts|sh|json|ya?ml|toml)$/i.test(path) ? 0 : 1;
 const slug = (value: string) =>
   value
     .toLowerCase()
@@ -130,7 +133,7 @@ export class SkillsService {
     if (!id) throw new AppError("Give the skill a name with letters or numbers", 422);
     const size =
       input.instructions.length + input.files.reduce((sum, file) => sum + file.content.length, 0);
-    if (size > limits.skillBytes) throw new AppError("This skill is larger than 1 MB", 413);
+    if (size > limits.skillBytes) throw new AppError("This skill is larger than 3 MB", 413);
     // SKILL.md stays the source of truth: give an agent-written one frontmatter if it lacks it.
     const instructions = /^---\r?\n/.test(input.instructions)
       ? input.instructions
@@ -203,30 +206,37 @@ export class SkillsService {
     for (const folder of chosen) {
       const base = folder ? `${folder}/` : "";
       const nested = folders.filter((other) => other !== folder && other.startsWith(base));
-      const entries = tree.tree.filter(
-        (entry) =>
-          entry.type === "blob" &&
-          entry.path.startsWith(base) &&
-          !/(^|\/)SKILL\.md$/i.test(entry.path.slice(base.length)) &&
-          // Files of a nested skill belong to that skill.
-          !nested.some((other) => entry.path.startsWith(`${other}/`)),
-      );
+      const entries = tree.tree
+        .filter(
+          (entry) =>
+            entry.type === "blob" &&
+            entry.path.startsWith(base) &&
+            !/(^|\/)SKILL\.md$/i.test(entry.path.slice(base.length)) &&
+            // Files of a nested skill belong to that skill.
+            !nested.some((other) => entry.path.startsWith(`${other}/`)),
+        )
+        .sort((a, b) => importance(a.path) - importance(b.path) || (a.size ?? 0) - (b.size ?? 0));
       const instructions = await (await this.github(raw(`${base}SKILL.md`))).text();
       const files: SkillFile[] = [];
+      let bytes = instructions.length;
       for (const entry of entries) {
-        if (files.length >= limits.files || (entry.size ?? 0) > limits.fileBytes) {
+        const size = entry.size ?? 0;
+        if (
+          files.length >= limits.files ||
+          size > limits.fileBytes ||
+          bytes + size > limits.skillBytes
+        ) {
           skipped.push(`${folder}/${entry.path.slice(base.length)}`);
           continue;
         }
-        const bytes = new Uint8Array(await (await this.github(raw(entry.path))).arrayBuffer());
-        if (!isText(bytes)) {
+        const body = new Uint8Array(await (await this.github(raw(entry.path))).arrayBuffer());
+        if (!isText(body)) {
           skipped.push(`${folder}/${entry.path.slice(base.length)} (binary)`);
           continue;
         }
-        files.push({
-          path: entry.path.slice(base.length),
-          content: new TextDecoder().decode(bytes),
-        });
+        const content = new TextDecoder().decode(body);
+        bytes += content.length;
+        files.push({ path: entry.path.slice(base.length), content });
       }
       const meta = parseFrontmatter(instructions);
       const name = meta.name || folder.split("/").at(-1) || target.repo;

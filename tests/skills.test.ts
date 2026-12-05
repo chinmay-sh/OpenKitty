@@ -35,6 +35,7 @@ test("imports each skill folder with its text files, skipping binaries and neste
   const files: Record<string, string | Uint8Array<ArrayBuffer>> = {
     "skills/pdf/SKILL.md": "---\nname: pdf\ndescription: Make PDFs\n---\nUse scripts/make.py",
     "skills/pdf/scripts/make.py": "print('pdf')",
+    "skills/pdf/a-schema.xsd": "<xs:schema/>",
     "skills/pdf/logo.png": new Uint8Array([137, 80, 0, 1]),
     "skills/pdf/forms/SKILL.md": "---\nname: pdf-forms\ndescription: Fill forms\n---\n",
     "skills/pdf/forms/fill.py": "print('fill')",
@@ -61,9 +62,10 @@ test("imports each skill folder with its text files, skipping binaries and neste
     const result = await skills.importFromGithub("me", "https://github.com/acme/kit");
     assert.deepEqual(result.imported.map((skill) => skill.id).sort(), ["pdf", "pdf-forms"]);
     const pdf = await skills.get("me", "pdf");
+    // Scripts come before bundled data even when the data sorts first.
     assert.deepEqual(
       pdf.files.map((file) => file.path),
-      ["scripts/make.py"],
+      ["scripts/make.py", "a-schema.xsd"],
     );
     assert.deepEqual(result.skipped, ["skills/pdf/logo.png (binary)"]);
     assert.match(await skills.promptSection("me"), /pdf: Make PDFs/);

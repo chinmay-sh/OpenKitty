@@ -122,6 +122,12 @@ jobs:
           EOF
           prerelease=()
           [[ "$TAG" == *-* ]] && prerelease=(--prerelease)
-          gh release create "$TAG" openkitty-*.apk compose.yaml .env.example \
-            --repo "$GITHUB_REPOSITORY" --title "OpenKitty $TAG" \
-            --notes-file notes.md --generate-notes "${prerelease[@]}"
+          # Re-running a tag (e.g. after moving it) refreshes the existing release instead of failing.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" openkitty-*.apk compose.yaml .env.example \
+              --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" openkitty-*.apk compose.yaml .env.example \
+              --repo "$GITHUB_REPOSITORY" --title "OpenKitty $TAG" \
+              --notes-file notes.md --generate-notes "${prerelease[@]}"
+          fi

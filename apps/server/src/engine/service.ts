@@ -31,6 +31,7 @@ import type { Store } from "../db.ts";
 import { AppError } from "../errors.ts";
 import type { Files } from "../files.ts";
 import { backgroundFailure } from "../log.ts";
+import { McpService } from "../mcp.ts";
 import { SearchService } from "../search.ts";
 import { Usage } from "../usage.ts";
 import { Vault } from "../vault.ts";
@@ -57,6 +58,7 @@ export class AgentService {
   readonly search: SearchService;
   readonly usage: Usage;
   readonly vault: Vault;
+  readonly mcp: McpService;
   private maintenance?: ReturnType<typeof setInterval>;
   private refreshing = false;
   constructor(
@@ -71,6 +73,7 @@ export class AgentService {
     this.search = new SearchService(db);
     this.usage = new Usage(db);
     this.vault = new Vault(db, config.encryptionKey);
+    this.mcp = new McpService(db, config.encryptionKey);
     this.worker = new TaskWorker(db, (owner, task, context) => this.execute(owner, task, context), {
       settled: (owner, task) => this.publishOutcome(owner, task),
       paused: (owner) => this.usage.exceeded(owner),

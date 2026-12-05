@@ -41,6 +41,8 @@ export class SearchService {
   ) {
     signal?.throwIfAborted();
     const args = searchInputSchema.parse(input);
+    const tinyfishKey = process.env.TINYFISH_API_KEY?.trim();
+    if (tinyfishKey) return tinyfishSearch(tinyfishKey, args, signal);
     // Keep anonymous tool-session metadata random and stable across turns/restarts.
     const session =
       (await this.db.get<{ id: string; sessionId: string }>(
@@ -165,5 +167,87 @@ export class SearchService {
       // The fixed Parallel endpoint is stateless; close streams without masking the result.
       await client.close().catch(() => {});
     }
+  }
+}
+
+const tinyfishResultSchema = z.object({
+  url: z.url({ protocol: /^https?$/ }).max(4096),
+  title: z.string().nullish(),
+  snippet: z.string().nullish(),
+  date: z.string().max(100).nullish(),
+});
+
+/** TinyFish Search (https://docs.tinyfish.ai/search-api): one GET per query, merged and bounded. */
+export async function tinyfishSearch(
+  apiKey: string,
+  args: z.output<typeof searchInputSchema>,
+  signal?: AbortSignal,
+) {
+  const deadline = AbortSignal.timeout(timeoutMs);
+  const requestSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
+  try {
+    const pages = await Promise.all(
+      args.search_queries.map(async (query) => {
+        const url = new URL("https://api.search.tinyfish.ai");
+        url.searchParams.set("query", query);
+        url.searchParams.set("purpose", args.objective);
+        const response = await fetch(url, {
+          headers: { "X-API-Key": apiKey },
+          redirect: "error",
+          signal: requestSignal,
+        });
+        if (!response.ok) {
+          const reason =
+            response.status === 401
+              ? "the API key was rejected"
+              : response.status === 429 || response.status === 402
+                ? "the rate limit or daily allowance was reached"
+                : `HTTP ${response.status}`;
+          throw new Error(reason);
+        }
+        const body = (await response.json()) as { results?: unknown[] };
+        return Array.isArray(body.results) ? body.results : [];
+      }),
+    );
+    requestSignal.throwIfAborted();
+    const seen = new Set<string>();
+    let dropped = 0;
+    let remaining = 30000;
+    let truncated = false;
+    const results = [];
+    for (const raw of pages.flat()) {
+      const parsed = tinyfishResultSchema.safeParse(raw);
+      if (!parsed.success) {
+        dropped++;
+        continue;
+      }
+      if (seen.has(parsed.data.url)) continue;
+      seen.add(parsed.data.url);
+      if (results.length === 10) {
+        truncated = true;
+        continue;
+      }
+      const snippet = (parsed.data.snippet ?? "").slice(0, remaining);
+      remaining -= snippet.length;
+      truncated ||= snippet.length < (parsed.data.snippet ?? "").length;
+      results.push({
+        url: parsed.data.url,
+        title: parsed.data.title?.slice(0, 300) ?? null,
+        excerpts: snippet ? [snippet] : [],
+        publish_date: parsed.data.date ?? null,
+      });
+    }
+    return {
+      provider: "tinyfish" as const,
+      results,
+      warnings: dropped ? [`Dropped ${dropped} invalid search result entries`] : [],
+      truncated: truncated || dropped > 0,
+    };
+  } catch (error) {
+    signal?.throwIfAborted();
+    if (deadline.aborted) throw new Error("TinyFish search timed out after 45 seconds");
+    throw new Error(
+      `TinyFish search failed: ${error instanceof Error ? error.message.slice(0, 300) : "Unknown error"}`,
+    );
   }
 }

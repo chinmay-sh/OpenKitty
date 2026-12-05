@@ -10,7 +10,10 @@ const untrustedReaders = new Set([
   "browse_web",
   "api_request",
 ]);
-const isUntrustedReader = (name: string) => untrustedReaders.has(name) || name.includes("computer");
+const isUntrustedReader = (name: string) =>
+  untrustedReaders.has(name) || name.includes("computer") || name.startsWith("mcp__");
+// Like api_request, MCP calls may chain with each other but wait after other untrusted reads.
+const chainsWithItself = (name: string) => name === "api_request" || name.startsWith("mcp__");
 
 /** Tools that persist memory or schedule future work, which injected text must not trigger. */
 // api_request is here too: after reading untrusted text, a call that spends a saved secret waits.
@@ -20,6 +23,7 @@ const persistentTools = new Set([
   "create_goal",
   "delegate_task",
   "api_request",
+  "add_mcp_server",
 ]);
 
 export const minimumWatchIntervalMinutes = 15;
@@ -49,20 +53,20 @@ export function guardTools<T extends Tool>(tools: T[], messages: Message[]): T[]
     .filter(isUntrustedReader);
   let tainted = readsThisTurn.length > 0;
   // Secrets only reach their bound host, so api_request is held only by other untrusted reads.
-  let taintedForApi = readsThisTurn.some((name) => name !== "api_request");
+  let taintedForApi = readsThisTurn.some((name) => !chainsWithItself(name));
   return tools.map((tool) => {
     const execute = tool.execute as ((args: unknown) => Promise<unknown>) | undefined;
     const reads = isUntrustedReader(tool.name);
-    const persists = persistentTools.has(tool.name);
+    const persists = persistentTools.has(tool.name) || tool.name.startsWith("mcp__");
     if (!execute || (!reads && !persists)) return tool;
     return {
       ...tool,
       execute: async (args: unknown) => {
-        if (persists && (tool.name === "api_request" ? taintedForApi : tainted))
+        if (persists && (chainsWithItself(tool.name) ? taintedForApi : tainted))
           return heldForConfirmation;
         if (reads) {
           tainted = true;
-          if (tool.name !== "api_request") taintedForApi = true;
+          if (!chainsWithItself(tool.name)) taintedForApi = true;
         }
         // Agent-created watches never poll faster than every 15 minutes.
         if (tool.name === "watch_page" && args && typeof args === "object") {

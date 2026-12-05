@@ -251,6 +251,35 @@ export async function createApp(
     await agent.vault.remove(c.get("owner"), c.req.param("id"));
     return c.json({ ok: true });
   });
+  app.get("/api/mcp", async (c) => c.json({ servers: await agent.mcp.list(c.get("owner")) }));
+  app.post("/api/mcp", async (c) => {
+    const body = z
+      .object({
+        name: z.string().trim().min(1).max(60),
+        url: z.url().max(2048),
+        authHeaderName: z.string().trim().max(100).optional(),
+        authHeaderValue: z.string().max(4000).optional(),
+      })
+      .parse(await c.req.json());
+    return c.json(await agent.mcp.add(c.get("owner"), body), 201);
+  });
+  app.patch("/api/mcp/:id", async (c) => {
+    const patch = z
+      .object({
+        enabled: z.boolean().optional(),
+        name: z.string().trim().min(1).max(60).optional(),
+      })
+      .strict()
+      .parse(await c.req.json());
+    return c.json(await agent.mcp.update(c.get("owner"), c.req.param("id"), patch));
+  });
+  app.delete("/api/mcp/:id", async (c) => {
+    await agent.mcp.remove(c.get("owner"), c.req.param("id"));
+    return c.json({ ok: true });
+  });
+  app.post("/api/mcp/:id/test", async (c) =>
+    c.json(await agent.mcp.test(c.get("owner"), c.req.param("id"))),
+  );
   app.get("/api/grants", async (c) =>
     c.json({ grants: await db.list(c.get("owner"), "grants"), options: grantOptions }),
   );

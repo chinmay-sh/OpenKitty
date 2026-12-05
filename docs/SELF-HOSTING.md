@@ -127,6 +127,30 @@ adb install apps/mobile/android/app/build/outputs/apk/release/app-release.apk
 
 Sign in with your server URL and access key. Device sessions last 30 days and slide with use; **Settings** lists signed-in devices and can revoke each one.
 
+## Releases (prebuilt image and APK)
+
+Pushing a version tag builds and publishes everything; nothing else runs automatically (the regular CI workflow is manual-only, started from the Actions tab).
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The `Release` workflow then:
+
+1. Runs lint, typecheck, the test suite and the server build. A failure stops the release.
+2. Builds the Docker image for `linux/amd64` and `linux/arm64` and pushes it to `ghcr.io/<owner>/openkitty:<version>` (and `:latest`).
+3. Builds the Android APK for phones (`arm64-v8a`).
+4. Creates a GitHub release with the APK, `compose.yaml` and `.env.example` attached.
+
+Tags with a hyphen (for example `v0.2.0-beta.1`) become pre-releases and do not move `:latest`.
+
+Notes:
+
+- For a private repository the image is private too: run `docker login ghcr.io` with a token that has `read:packages`, or make the package public in its GitHub settings.
+- To use the published image with `compose.yaml`, replace `build: .` under the `openkitty` service with `image: ghcr.io/<owner>/openkitty:<version>`.
+- The APK is signed with the default debug key from the Expo template. That is fine for sideloading and updates install over each other; Play Store publishing needs your own signing key.
+
 ## Run without Docker
 
 Requires Node 22+ and pnpm 11.19.0:

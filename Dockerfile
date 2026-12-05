@@ -4,7 +4,8 @@
 # Build stage: install the whole pnpm workspace, compile the server and export
 # the web client.
 # ---------------------------------------------------------------------------
-FROM node:24-bookworm-slim AS build
+# The build output is plain JavaScript, so it runs natively even when the image targets another CPU.
+FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS build
 
 # Same version as package.json "packageManager".
 RUN npm install -g pnpm@11.19.0

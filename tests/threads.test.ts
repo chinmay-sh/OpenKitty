@@ -53,7 +53,7 @@ const input = (threadId: string, runId: string, messages: Message[]): RunAgentIn
 function textOf(events: BaseEvent[]) {
   return events
     .filter((event) => event.type === EventType.TEXT_MESSAGE_CONTENT)
-    .map((event) => (event as { delta: string }).delta)
+    .map((event) => (event as unknown as { delta: string }).delta)
     .join("");
 }
 

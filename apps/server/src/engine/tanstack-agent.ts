@@ -23,6 +23,18 @@ import { backgroundFailure } from "../log.ts";
 
 // Same "provider/model" strings, env vars and base URL formats as the AI SDK resolver in
 // @copilotkit/runtime. Each provider SDK retries transient failures up to MODEL_MAX_RETRIES times.
+/**
+ * Gateways such as OpenRouter reserve credit for the model's full output window when no limit
+ * is sent, so a request can fail with "requires more credits" even for a short reply.
+ */
+export function outputLimit(spec: string, env: Record<string, string | undefined> = process.env) {
+  if (!/^openai[/:]/i.test(spec.trim())) return undefined;
+  const parsed = Number(env.OPENAI_MAX_TOKENS ?? 8192);
+  const limit = Number.isInteger(parsed) && parsed > 0 ? parsed : 8192;
+  return env.OPENAI_CHAT_COMPLETIONS === "true"
+    ? { max_tokens: limit }
+    : { max_output_tokens: limit };
+}
 function adapter(spec: string) {
   const [, provider = "", model = ""] = spec.trim().match(/^([^/:]*)[/:](.*)$/) ?? [];
   if (!provider || !model.trim())
@@ -143,6 +155,7 @@ export function tanstackAgent(options: {
       const start = () =>
         chat({
           adapter: adapter(options.model),
+          modelOptions: outputLimit(options.model) as never,
           messages: converted.messages,
           systemPrompts: system ? [system] : [],
           tools: [

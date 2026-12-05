@@ -9,6 +9,9 @@ const style: Partial<MarkdownStyles> = {
   text: textStyle,
   paragraph: { marginTop: 0, marginBottom: 6 },
   list: { marginBottom: 6 },
+  // The library's list items use flex: 1, which collapses to zero width inside a chat bubble
+  // that shrinks to fit its text; size items to their content and let them wrap instead.
+  listItem: { flex: 0, flexShrink: 1 },
   headingContainer: { marginTop: 8, marginBottom: 4 },
   heading1: { fontSize: 21, lineHeight: 27 },
   heading2: { fontSize: 19, lineHeight: 25 },

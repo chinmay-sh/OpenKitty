@@ -1,4 +1,4 @@
-import { providerRequest, type SpeechConfig } from "./index.ts";
+import { providerRequest, type SpeechConfig, SpeechError } from "./index.ts";
 
 const fileExtensions: Record<string, string> = {
   "audio/mp4": "m4a",
@@ -49,15 +49,31 @@ export async function speak(
   voice: string,
   signal?: AbortSignal,
 ): Promise<{ audio: Uint8Array; mime: string }> {
-  const response = await providerRequest(
-    cfg,
-    `${cfg.baseUrl}/audio/speech`,
-    {
-      method: "POST",
-      headers: { ...authorization(cfg), "Content-Type": "application/json" },
-      body: JSON.stringify({ model: cfg.model, voice, input: text, response_format: "mp3" }),
-    },
-    signal,
-  );
-  return { audio: new Uint8Array(await response.arrayBuffer()), mime: "audio/mpeg" };
+  const request = (format: "mp3" | "wav") =>
+    providerRequest(
+      cfg,
+      `${cfg.baseUrl}/audio/speech`,
+      {
+        method: "POST",
+        headers: { ...authorization(cfg), "Content-Type": "application/json" },
+        body: JSON.stringify({ model: cfg.model, voice, input: text, response_format: format }),
+      },
+      signal,
+    );
+  try {
+    const response = await request("mp3");
+    return { audio: new Uint8Array(await response.arrayBuffer()), mime: "audio/mpeg" };
+  } catch (error) {
+    // Some models (e.g. Gemini TTS on OpenRouter) only return WAV/PCM; ask again in WAV.
+    if (
+      !(
+        error instanceof SpeechError &&
+        /response_format/i.test(error.message) &&
+        /wav/i.test(error.message)
+      )
+    )
+      throw error;
+    const response = await request("wav");
+    return { audio: new Uint8Array(await response.arrayBuffer()), mime: "audio/wav" };
+  }
 }

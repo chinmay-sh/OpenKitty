@@ -411,3 +411,22 @@ test("a shared provider key is not sent to an overridden base URL", () => {
   });
   assert.equal(groq.stt.apiKey, "gsk-groq");
 });
+
+test("openai-compatible speak retries in WAV when the model only returns WAV", async (t) => {
+  const wav = new Uint8Array([82, 73, 70, 70]);
+  const calls = mockFetch(t, (_url, init) =>
+    JSON.parse(String(init?.body)).response_format === "mp3"
+      ? Response.json(
+          { error: { message: 'response_format "mp3" is not supported. Supported: pcm, wav.' } },
+          { status: 400 },
+        )
+      : new Response(wav),
+  );
+  const result = await speak(openAiTts, "Hello", "Kore");
+  assert.equal(result.mime, "audio/wav");
+  assert.deepEqual(result.audio, wav);
+  assert.deepEqual(
+    calls.map((call) => JSON.parse(String(call.init?.body)).response_format),
+    ["mp3", "wav"],
+  );
+});

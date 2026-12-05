@@ -82,7 +82,6 @@ function ChatArtifactCard({ result, loading }: { result: unknown; loading: boole
 export function ChatArtifactTools() {
   useRenderTool({
     name: "create_artifact",
-    description: "Show a page or document the agent made",
     parameters: displayParameters,
     render: ({ result, status }) => (
       <ChatArtifactCard result={result} loading={status !== "complete"} />
@@ -90,7 +89,6 @@ export function ChatArtifactTools() {
   });
   useRenderTool({
     name: "update_artifact",
-    description: "Show a page or document the agent changed",
     parameters: displayParameters,
     render: ({ result, status }) => (
       <ChatArtifactCard result={result} loading={status !== "complete"} />

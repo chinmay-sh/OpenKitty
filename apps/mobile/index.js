@@ -1,6 +1,4 @@
 import "react-native-get-random-values";
 import "@copilotkit/react-native/polyfills";
-import { registerRootComponent } from "expo";
-import App from "./App";
-
-registerRootComponent(App);
+// Expo Router renders the app from app/ (the polyfills above must load first).
+import "expo-router/entry";

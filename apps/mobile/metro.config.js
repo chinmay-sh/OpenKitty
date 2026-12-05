@@ -17,4 +17,6 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
     ? defaultResolveRequest(context, moduleName, platform)
     : context.resolveRequest(context, moduleName, platform);
 };
-module.exports = config;
+// NativeWind v5 compiles global.css (Tailwind 4 + our theme tokens) for native and web.
+const { withNativewind } = require("nativewind/metro");
+module.exports = withNativewind(config, { inlineRem: 16 });

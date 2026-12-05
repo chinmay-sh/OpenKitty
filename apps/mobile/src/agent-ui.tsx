@@ -2,6 +2,7 @@ import {
   ArrowRight,
   Bell,
   CalendarDays,
+  Check,
   ChevronRight,
   CircleDollarSign,
   FileText,
@@ -22,6 +23,11 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, Linking, Pressable, Text, View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { ButtonSpinner, ButtonText, Button as UIButton } from "@/components/ui/button";
+import { Input, InputField } from "@/components/ui/input";
+import { Text as UIText } from "@/components/ui/text";
+import { Textarea, TextareaInput } from "@/components/ui/textarea";
+import { usePalette } from "@/src/theme/palette";
 import type { Artifact, BrowserSession } from "../../../packages/domain/src";
 import type {
   AgentArtifact,
@@ -1097,7 +1103,7 @@ function TaskLink({ taskId, onOpen }: { taskId: string; onOpen?: () => void }) {
     </Button>
   );
 }
-function IdeaCard({ idea }: { idea: Idea }) {
+export function IdeaCard({ idea }: { idea: Idea }) {
   const { mutate } = useAgentWorkspace();
   const { open } = useWorkspace();
   const [expanded, setExpanded] = useState(false);
@@ -1118,57 +1124,83 @@ function IdeaCard({ idea }: { idea: Idea }) {
     }
   }
   return (
-    <View style={{ paddingVertical: 18, borderBottomWidth: 1, borderBottomColor: colors.line }}>
+    <View className="border-b border-border py-4">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`View idea: ${idea.title}`}
         accessibilityState={{ expanded }}
         onPress={() => setExpanded(!expanded)}
-        style={{ flexDirection: "row", gap: 14 }}
+        className="flex-row gap-3.5 active:opacity-80"
       >
-        <Text style={{ fontSize: 27, width: 34, paddingTop: 3 }}>
-          {/document|permission|form/i.test(idea.title)
-            ? "📋"
-            : /money|spend|saving/i.test(idea.title)
-              ? "💸"
-              : /goal|plan|training/i.test(idea.title)
-                ? "👟"
-                : /dinner|table/i.test(idea.title)
-                  ? "🍽️"
-                  : "💡"}
-        </Text>
-        <View style={{ flex: 1, gap: 5 }}>
-          <Text style={[s.heading, { fontSize: 16, lineHeight: 23 }]}>{idea.title}</Text>
-          <Text style={s.muted}>{idea.reason}</Text>
+        <View className="h-10 w-10 items-center justify-center rounded-xl bg-warm">
+          <UIText className="text-[20px]">
+            {/document|permission|form/i.test(idea.title)
+              ? "📋"
+              : /money|spend|saving/i.test(idea.title)
+                ? "💸"
+                : /goal|plan|training/i.test(idea.title)
+                  ? "👟"
+                  : /dinner|table/i.test(idea.title)
+                    ? "🍽️"
+                    : "💡"}
+          </UIText>
+        </View>
+        <View className="flex-1 gap-0.5">
+          <UIText className="text-[15px] font-semibold leading-5 text-foreground">
+            {idea.title}
+          </UIText>
+          <UIText className="text-sm leading-5 text-muted-foreground">{idea.reason}</UIText>
         </View>
       </Pressable>
       {expanded && (
-        <View style={{ gap: 15, marginTop: 18, paddingLeft: 48 }}>
+        <View className="mt-4 gap-4 pl-[54px]">
           <EvidenceList items={idea.evidence} />
           {editing && (
-            <Field
-              label="What should OpenKitty do?"
-              value={prompt}
-              onChangeText={setPrompt}
-              multiline
-            />
+            <View className="gap-2">
+              <UIText className="text-sm font-medium text-foreground">
+                What should OpenKitty do?
+              </UIText>
+              <Textarea className="rounded-xl">
+                <TextareaInput
+                  accessibilityLabel="What should OpenKitty do?"
+                  value={prompt}
+                  onChangeText={setPrompt}
+                />
+              </Textarea>
+            </View>
           )}
-          <ErrorNotice error={error} />
-          <View style={[s.row, { gap: 8, flexWrap: "wrap" }]}>
-            <Button
-              primary
-              busy={busy}
-              disabled={!prompt.trim()}
+          {!!error && (
+            <UIText accessibilityRole="alert" className="text-sm text-destructive">
+              {error}
+            </UIText>
+          )}
+          <View className="flex-row flex-wrap gap-2">
+            <UIButton
+              className="h-11 rounded-xl px-5"
+              isDisabled={busy || !prompt.trim()}
               onPress={() => void act("accept")}
             >
-              Start this
-            </Button>
-            <Button disabled={busy} onPress={() => setEditing(!editing)}>
-              {editing ? "Keep edits" : "Edit"}
-            </Button>
-            <Button disabled={busy} onPress={() => void act("dismiss")}>
-              Dismiss
-            </Button>
+              {busy && <ButtonSpinner className="text-primary-foreground" />}
+              <ButtonText className="text-sm font-semibold">Start this</ButtonText>
+            </UIButton>
+            <UIButton
+              variant="secondary"
+              className="h-11 rounded-xl px-5"
+              isDisabled={busy}
+              onPress={() => setEditing(!editing)}
+            >
+              <ButtonText className="text-sm font-semibold">
+                {editing ? "Keep edits" : "Edit"}
+              </ButtonText>
+            </UIButton>
+            <UIButton
+              variant="ghost"
+              className="h-11 rounded-xl px-5"
+              isDisabled={busy}
+              onPress={() => void act("dismiss")}
+            >
+              <ButtonText className="text-sm font-semibold">Dismiss</ButtonText>
+            </UIButton>
           </View>
         </View>
       )}
@@ -1325,7 +1357,7 @@ export function GoalsScreen() {
     </View>
   );
 }
-function GoalForm({ onDone, category }: { onDone: () => void; category?: string }) {
+export function GoalForm({ onDone, category }: { onDone: () => void; category?: string }) {
   const { mutate } = useAgentWorkspace();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -1353,35 +1385,61 @@ function GoalForm({ onDone, category }: { onDone: () => void; category?: string 
     }
   }
   return (
-    <Card>
-      <Field
-        label="Your goal"
-        value={title}
-        onChangeText={setTitle}
-        placeholder="Build a three-month emergency fund"
-      />
-      <Field
-        label="What does success look like?"
-        value={description}
-        onChangeText={setDescription}
-        multiline
-      />
-      <Field
-        label="Milestones (one per line)"
-        value={milestones}
-        onChangeText={setMilestones}
-        multiline
-      />
-      <ErrorNotice error={error} />
-      <Button primary disabled={!title.trim()} busy={busy} onPress={() => void save()}>
-        Create goal
-      </Button>
-    </Card>
+    <View className="gap-5">
+      <View className="gap-2">
+        <UIText className="text-sm font-medium text-foreground">Your goal</UIText>
+        <Input className="h-12 rounded-xl">
+          <InputField
+            accessibilityLabel="Your goal"
+            value={title}
+            onChangeText={setTitle}
+            placeholder="Build a three-month emergency fund"
+          />
+        </Input>
+      </View>
+      <View className="gap-2">
+        <UIText className="text-sm font-medium text-foreground">
+          What does success look like?
+        </UIText>
+        <Textarea className="rounded-xl">
+          <TextareaInput
+            accessibilityLabel="What does success look like?"
+            value={description}
+            onChangeText={setDescription}
+          />
+        </Textarea>
+      </View>
+      <View className="gap-2">
+        <UIText className="text-sm font-medium text-foreground">Milestones (one per line)</UIText>
+        <Textarea className="rounded-xl">
+          <TextareaInput
+            accessibilityLabel="Milestones (one per line)"
+            value={milestones}
+            onChangeText={setMilestones}
+          />
+        </Textarea>
+      </View>
+      {!!error && (
+        <UIText accessibilityRole="alert" className="text-sm text-destructive">
+          {error}
+        </UIText>
+      )}
+      <UIButton
+        size="lg"
+        className="h-12 rounded-xl"
+        isDisabled={!title.trim() || busy}
+        onPress={() => void save()}
+      >
+        {busy && <ButtonSpinner className="text-primary-foreground" />}
+        <ButtonText className="text-base font-semibold">Create goal</ButtonText>
+      </UIButton>
+    </View>
   );
 }
-function GoalCard({ goal, onOpenTask }: { goal: Goal; onOpenTask?: () => void }) {
+export function GoalCard({ goal, onOpenTask }: { goal: Goal; onOpenTask?: () => void }) {
   const { data, mutate, delegate } = useAgentWorkspace();
   const { open } = useWorkspace();
+  const c = usePalette();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const done = goal.milestones.filter((item) => item.done).length;
@@ -1415,63 +1473,117 @@ function GoalCard({ goal, onOpenTask }: { goal: Goal; onOpenTask?: () => void })
       setBusy(false);
     }
   }
+  const progress = goal.milestones.length ? Math.round((done / goal.milestones.length) * 100) : 0;
   return (
-    <Card style={{ gap: 12 }}>
-      <View style={s.between}>
-        <Text style={[s.heading, { flex: 1 }]}>{goal.title}</Text>
-        <Chip tint={goal.status === "completed" ? colors.green : colors.sky}>
-          {statusLabel(goal.status)}
-        </Chip>
-      </View>
-      <Text style={s.muted}>{goal.description}</Text>
-      <Text style={s.small}>
-        {done} of {goal.milestones.length} milestones
-      </Text>
-      {goal.milestones.map((milestone) => (
-        <View key={milestone.id} style={{ gap: 8 }}>
-          <CheckRow
-            checked={milestone.done}
-            label={milestone.title}
-            onPress={() => {
-              if (!busy) void update({ done: !milestone.done }, milestone.id);
-            }}
-          />
-          {!milestone.done && (
-            <Button
-              small
-              disabled={goal.status !== "active"}
-              onPress={() => {
-                onOpenTask?.();
-                open({ type: "delegate", goalId: goal.id, milestoneId: milestone.id });
-              }}
-            >
-              Delegate
-            </Button>
-          )}
-          {data?.tasks
-            .filter((task) => task.goalId === goal.id && task.milestoneId === milestone.id)
-            .map((task) => (
-              <TaskCard key={task.id} task={task} compact onOpen={onOpenTask} />
-            ))}
+    <View className="gap-5">
+      {!!goal.description && (
+        <UIText className="text-[15px] leading-6 text-muted-foreground">{goal.description}</UIText>
+      )}
+      <View className="gap-2">
+        <View className="flex-row items-center justify-between">
+          <UIText className="text-[15px] font-semibold text-foreground">
+            {done} of {goal.milestones.length} milestones
+          </UIText>
+          <UIText
+            className={`text-sm font-medium ${goal.status === "completed" ? "text-success" : "text-muted-foreground"}`}
+          >
+            {statusLabel(goal.status)}
+          </UIText>
         </View>
-      ))}
-      <ErrorNotice error={error} />
-      <View style={[s.row, { gap: 8, flexWrap: "wrap" }]}>
-        <Button
-          small
-          busy={busy}
+        <View className="h-1.5 overflow-hidden rounded-full bg-muted">
+          <View className="h-1.5 rounded-full bg-primary" style={{ width: `${progress}%` }} />
+        </View>
+      </View>
+      {!!goal.milestones.length && (
+        <View className="overflow-hidden rounded-2xl border border-border bg-card">
+          {goal.milestones.map((milestone, index) => {
+            const linked = data?.tasks.filter(
+              (task) => task.goalId === goal.id && task.milestoneId === milestone.id,
+            );
+            return (
+              <View key={milestone.id}>
+                <Pressable
+                  accessibilityRole="checkbox"
+                  accessibilityLabel={milestone.title}
+                  accessibilityState={{ checked: milestone.done }}
+                  onPress={() => {
+                    if (!busy) void update({ done: !milestone.done }, milestone.id);
+                  }}
+                  className="min-h-[52px] flex-row items-center gap-3 px-4 active:bg-muted"
+                >
+                  <View
+                    className={`h-6 w-6 items-center justify-center rounded-full border-2 ${
+                      milestone.done ? "border-success bg-success" : "border-border"
+                    }`}
+                  >
+                    {milestone.done && <Check size={14} color={c.card} />}
+                  </View>
+                  <UIText
+                    className={`flex-1 text-[15px] ${milestone.done ? "text-muted-foreground" : "text-foreground"}`}
+                  >
+                    {milestone.title}
+                  </UIText>
+                  {!milestone.done && (
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={goal.status !== "active"}
+                      onPress={() => {
+                        onOpenTask?.();
+                        open({ type: "delegate", goalId: goal.id, milestoneId: milestone.id });
+                      }}
+                      className={`min-h-11 items-center justify-center rounded-lg px-3 active:opacity-60 ${
+                        goal.status !== "active" ? "opacity-40" : ""
+                      }`}
+                    >
+                      <UIText className="text-sm font-medium text-primary">Delegate</UIText>
+                    </Pressable>
+                  )}
+                </Pressable>
+                {!!linked?.length && (
+                  <View className="gap-2 px-3 pb-3">
+                    {linked.map((task) => (
+                      <TaskCard key={task.id} task={task} compact onOpen={onOpenTask} />
+                    ))}
+                  </View>
+                )}
+                {index < goal.milestones.length - 1 && <View className="h-px bg-border" />}
+              </View>
+            );
+          })}
+        </View>
+      )}
+      {!!error && (
+        <UIText accessibilityRole="alert" className="text-sm text-destructive">
+          {error}
+        </UIText>
+      )}
+      <View className="gap-2.5">
+        <UIButton
+          variant="secondary"
+          className="h-12 rounded-xl"
+          isDisabled={busy}
           onPress={() => void update({ status: goal.status === "active" ? "paused" : "active" })}
         >
-          {goal.status === "active" ? "Pause" : "Resume"}
-        </Button>
+          {busy && <ButtonSpinner className="text-foreground" />}
+          <ButtonText className="text-[15px] font-semibold">
+            {goal.status === "active" ? "Pause" : "Resume"}
+          </ButtonText>
+        </UIButton>
         {goal.status !== "completed" && (
-          <Button small busy={busy} onPress={() => void update({ status: "completed" })}>
-            Complete goal
-          </Button>
+          <UIButton
+            variant="secondary"
+            className="h-12 rounded-xl"
+            isDisabled={busy}
+            onPress={() => void update({ status: "completed" })}
+          >
+            {busy && <ButtonSpinner className="text-foreground" />}
+            <ButtonText className="text-[15px] font-semibold">Complete goal</ButtonText>
+          </UIButton>
         )}
-        <Button small primary busy={busy} onPress={() => void plan()}>
-          Plan next steps
-        </Button>
+        <UIButton className="h-12 rounded-xl" isDisabled={busy} onPress={() => void plan()}>
+          {busy && <ButtonSpinner className="text-primary-foreground" />}
+          <ButtonText className="text-[15px] font-semibold">Plan next steps</ButtonText>
+        </UIButton>
       </View>
       {data?.tasks
         .filter(
@@ -1482,12 +1594,13 @@ function GoalCard({ goal, onOpenTask }: { goal: Goal; onOpenTask?: () => void })
         .map((task) => (
           <TaskCard key={task.id} task={task} compact onOpen={onOpenTask} />
         ))}
-    </Card>
+    </View>
   );
 }
-function MonitorForm({ onDone }: { onDone: () => void }) {
+export function MonitorForm({ onDone }: { onDone: () => void }) {
   const { workspace } = useWorkspace();
   const { mutate } = useAgentWorkspace();
+  const c = usePalette();
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
   const [condition, setCondition] = useState<Monitor["condition"]>("change");
@@ -1520,75 +1633,144 @@ function MonitorForm({ onDone }: { onDone: () => void }) {
     }
   }
   return (
-    <Card>
-      <Field
-        label="What are you watching?"
-        value={title}
-        onChangeText={setTitle}
-        placeholder="A table at my favorite restaurant"
-      />
+    <View className="gap-5">
+      <View className="gap-2">
+        <UIText className="text-sm font-medium text-foreground">What are you watching?</UIText>
+        <Input className="h-12 rounded-xl">
+          <InputField
+            accessibilityLabel="What are you watching?"
+            value={title}
+            onChangeText={setTitle}
+            placeholder="A table at my favorite restaurant"
+          />
+        </Input>
+      </View>
       {workspace.mode === "sample" && (
-        <CheckRow
-          checked={sample}
-          label="Try the built-in availability page"
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityLabel="Try the built-in availability page"
+          accessibilityState={{ checked: sample }}
           onPress={() => setSample(!sample)}
-        />
+          className="min-h-11 flex-row items-center gap-3"
+        >
+          <View
+            className={`h-6 w-6 items-center justify-center rounded-md border-2 ${
+              sample ? "border-primary bg-primary" : "border-border"
+            }`}
+          >
+            {sample && <Check size={14} color={c.primaryForeground} />}
+          </View>
+          <UIText className="flex-1 text-[15px] text-foreground">
+            Try the built-in availability page
+          </UIText>
+        </Pressable>
       )}
       {!sample && (
-        <Field
-          label="Public page URL"
-          value={url}
-          onChangeText={setUrl}
-          autoCapitalize="none"
-          placeholder="https://example.com/product"
-        />
+        <View className="gap-2">
+          <UIText className="text-sm font-medium text-foreground">Public page URL</UIText>
+          <Input className="h-12 rounded-xl">
+            <InputField
+              accessibilityLabel="Public page URL"
+              value={url}
+              onChangeText={setUrl}
+              autoCapitalize="none"
+              placeholder="https://example.com/product"
+            />
+          </Input>
+        </View>
       )}
-      <Text style={[s.small, { marginBottom: 10 }]}>Notify me when</Text>
-      <View style={[s.row, { gap: 7, flexWrap: "wrap", marginBottom: 16 }]}>
-        {(["change", "contains", "price_below"] as const).map((item) => (
-          <Button small primary={condition === item} key={item} onPress={() => setCondition(item)}>
-            {item === "change"
-              ? "Page changes"
-              : item === "contains"
-                ? "Text appears"
-                : "Price drops below"}
-          </Button>
-        ))}
+      <View className="gap-2">
+        <UIText className="text-sm font-medium text-foreground">Notify me when</UIText>
+        <View
+          accessibilityRole="radiogroup"
+          accessibilityLabel="Notify me when"
+          className="flex-row rounded-xl bg-muted p-1"
+        >
+          {(["change", "contains", "price_below"] as const).map((item) => (
+            <Pressable
+              key={item}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: condition === item }}
+              onPress={() => setCondition(item)}
+              className={`h-11 flex-1 items-center justify-center rounded-lg ${
+                condition === item ? "bg-card" : ""
+              }`}
+            >
+              <UIText
+                className={`text-sm ${condition === item ? "font-semibold text-foreground" : "text-muted-foreground"}`}
+              >
+                {item === "change"
+                  ? "Page changes"
+                  : item === "contains"
+                    ? "Text appears"
+                    : "Price drops below"}
+              </UIText>
+            </Pressable>
+          ))}
+        </View>
       </View>
       {condition !== "change" && (
-        <Field
-          label={condition === "contains" ? "Text to look for" : "Target price"}
-          value={value}
-          onChangeText={setValue}
-        />
+        <View className="gap-2">
+          <UIText className="text-sm font-medium text-foreground">
+            {condition === "contains" ? "Text to look for" : "Target price"}
+          </UIText>
+          <Input className="h-12 rounded-xl">
+            <InputField
+              accessibilityLabel={condition === "contains" ? "Text to look for" : "Target price"}
+              value={value}
+              onChangeText={setValue}
+            />
+          </Input>
+        </View>
       )}
-      <Field
-        label="Check every (minutes)"
-        value={interval}
-        onChangeText={setInterval}
-        keyboardType="number-pad"
-      />
-      <Text style={[s.small, { marginBottom: 14 }]}>
+      <View className="gap-2">
+        <UIText className="text-sm font-medium text-foreground">Check every (minutes)</UIText>
+        <Input className="h-12 rounded-xl">
+          <InputField
+            accessibilityLabel="Check every (minutes)"
+            value={interval}
+            onChangeText={setInterval}
+            keyboardType="number-pad"
+          />
+        </Input>
+      </View>
+      <UIText className="text-sm leading-5 text-muted-foreground">
         {sample
           ? "Changes to this built-in page stay in your workspace."
           : "OpenKitty checks this public page on the server and saves meaningful changes in Notifications."}
-      </Text>
-      <ErrorNotice error={error} />
-      <Button
-        primary
-        busy={busy}
-        disabled={
-          !title.trim() || (!sample && !url.trim()) || (condition !== "change" && !value.trim())
+      </UIText>
+      {!!error && (
+        <UIText accessibilityRole="alert" className="text-sm text-destructive">
+          {error}
+        </UIText>
+      )}
+      <UIButton
+        size="lg"
+        className="h-12 rounded-xl"
+        isDisabled={
+          !title.trim() ||
+          (!sample && !url.trim()) ||
+          (condition !== "change" && !value.trim()) ||
+          busy
         }
         onPress={() => void save()}
       >
-        Start tracking
-      </Button>
-    </Card>
+        {busy && <ButtonSpinner className="text-primary-foreground" />}
+        <ButtonText className="text-base font-semibold">Start tracking</ButtonText>
+      </UIButton>
+    </View>
   );
 }
-function MonitorCard({ monitor, onOpenTask }: { monitor: Monitor; onOpenTask?: () => void }) {
+export function MonitorCard({
+  monitor,
+  onOpenTask,
+}: {
+  monitor: Monitor;
+  onOpenTask?: () => void;
+}) {
   const { mutate } = useAgentWorkspace();
+  const { open } = useWorkspace();
+  const c = usePalette();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function act(action: string) {
@@ -1617,58 +1799,108 @@ function MonitorCard({ monitor, onOpenTask }: { monitor: Monitor; onOpenTask?: (
     }
   }
   return (
-    <Card style={{ gap: 13 }}>
-      <View style={s.between}>
-        <Text style={[s.heading, { flex: 1 }]}>{monitor.title}</Text>
-        <Chip tint={colors.sky}>{statusLabel(monitor.status)}</Chip>
+    <View className="gap-5">
+      <View className="gap-3 rounded-2xl border border-border bg-card p-4">
+        <View className="flex-row items-center gap-2">
+          <View
+            className={`h-2 w-2 rounded-full ${
+              monitor.status === "active"
+                ? "bg-success"
+                : monitor.status === "paused"
+                  ? "bg-warning"
+                  : "bg-muted-foreground"
+            }`}
+          />
+          <UIText className="text-sm font-semibold text-foreground">
+            {statusLabel(monitor.status)}
+          </UIText>
+        </View>
+        <UIText selectable className="text-sm text-muted-foreground">
+          {monitor.url.startsWith("sample:") ? "Built-in availability page" : monitor.url}
+        </UIText>
+        <UIText className="text-[15px] text-foreground">
+          {monitor.condition === "change"
+            ? "Watch for a page change"
+            : monitor.condition === "contains"
+              ? `Watch for “${monitor.value}”`
+              : `Price below ${monitor.value}`}
+        </UIText>
+        <UIText className="text-sm text-muted-foreground">
+          Every {monitor.intervalMinutes} min · {monitor.checks} checks
+        </UIText>
+        <UIText className="text-sm text-muted-foreground">
+          Last check: {stamp(monitor.lastCheckedAt)}
+          {monitor.status === "active" ? `\nNext check: ${stamp(monitor.nextCheckAt)}` : ""}
+        </UIText>
+        {!!monitor.lastValue && (
+          <View className="rounded-xl bg-muted p-3">
+            <UIText
+              selectable
+              numberOfLines={5}
+              className="text-sm leading-5 text-muted-foreground"
+            >
+              {monitor.lastValue}
+            </UIText>
+          </View>
+        )}
       </View>
-      <Text selectable style={s.small}>
-        {monitor.url.startsWith("sample:") ? "Built-in availability page" : monitor.url}
-      </Text>
-      <Text style={s.text}>
-        {monitor.condition === "change"
-          ? "Watch for a page change"
-          : monitor.condition === "contains"
-            ? `Watch for “${monitor.value}”`
-            : `Price below ${monitor.value}`}
-      </Text>
-      <Text style={s.small}>
-        Every {monitor.intervalMinutes} min · {monitor.checks} checks
-      </Text>
-      <Text style={s.small}>
-        Last check: {stamp(monitor.lastCheckedAt)}
-        {monitor.status === "active" ? `\nNext check: ${stamp(monitor.nextCheckAt)}` : ""}
-      </Text>
-      {!!monitor.lastValue && (
-        <Text selectable numberOfLines={5} style={s.muted}>
-          {monitor.lastValue}
-        </Text>
+      {!!(error || monitor.error) && (
+        <UIText accessibilityRole="alert" className="text-sm text-destructive">
+          {error || monitor.error}
+        </UIText>
       )}
-      <ErrorNotice error={error || monitor.error} />
       {monitor.status !== "stopped" && (
-        <View style={[s.row, { gap: 8, flexWrap: "wrap" }]}>
-          <Button
-            small
-            busy={busy}
+        <View className="gap-2.5">
+          <UIButton className="h-12 rounded-xl" isDisabled={busy} onPress={() => void act("check")}>
+            {busy && <ButtonSpinner className="text-primary-foreground" />}
+            <ButtonText className="text-[15px] font-semibold">Check now</ButtonText>
+          </UIButton>
+          <UIButton
+            variant="secondary"
+            className="h-12 rounded-xl"
+            isDisabled={busy}
             onPress={() => void act(monitor.status === "active" ? "pause" : "resume")}
           >
-            {monitor.status === "active" ? "Pause" : "Resume"}
-          </Button>
-          <Button small busy={busy} onPress={() => void act("check")}>
-            Check now
-          </Button>
-          <Button small danger busy={busy} onPress={() => void act("stop")}>
-            Stop tracking
-          </Button>
+            {busy && <ButtonSpinner className="text-foreground" />}
+            <ButtonText className="text-[15px] font-semibold">
+              {monitor.status === "active" ? "Pause" : "Resume"}
+            </ButtonText>
+          </UIButton>
+          <UIButton
+            variant="outline"
+            className="h-12 rounded-xl border-destructive"
+            isDisabled={busy}
+            onPress={() => void act("stop")}
+          >
+            {busy && <ButtonSpinner className="text-destructive" />}
+            <ButtonText className="text-[15px] font-semibold text-destructive">
+              Stop tracking
+            </ButtonText>
+          </UIButton>
         </View>
       )}
       {monitor.url.startsWith("sample:") && monitor.status !== "stopped" && (
-        <Button small busy={busy} onPress={() => void changeSample()}>
-          Change availability
-        </Button>
+        <UIButton
+          variant="secondary"
+          className="h-11 self-start rounded-xl px-5"
+          isDisabled={busy}
+          onPress={() => void changeSample()}
+        >
+          <ButtonText className="text-sm font-semibold">Change availability</ButtonText>
+        </UIButton>
       )}
-      <TaskLink taskId={monitor.taskId} onOpen={onOpenTask} />
-    </Card>
+      <UIButton
+        variant="link"
+        className="h-11 self-start px-1"
+        onPress={() => {
+          onOpenTask?.();
+          open({ type: "task", taskId: monitor.taskId });
+        }}
+      >
+        <ButtonText className="text-[15px] font-semibold">View task</ButtonText>
+        <ArrowRight size={15} color={c.primary} />
+      </UIButton>
+    </View>
   );
 }
 export function NotificationsSheet() {

@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
-import { Button, colors, ErrorNotice, relativeDate, s } from "./ui";
+import { View } from "react-native";
+import { Button, ButtonSpinner, ButtonText } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import { Text } from "@/components/ui/text";
+import { VStack } from "@/components/ui/vstack";
+import { relativeDate } from "./ui";
 import { useWorkspace } from "./workspace";
 
 interface ActionGrant {
@@ -54,40 +58,49 @@ export function PermissionsSection() {
     }
   }
   return (
-    <View style={{ gap: 4 }}>
-      <Text style={s.heading}>Saved permissions</Text>
-      <Text style={s.small}>Task and always approvals skip future reviews. Revoke any time.</Text>
-      <ErrorNotice error={error} />
-      {!grants ? (
-        <ActivityIndicator style={{ paddingVertical: 12 }} color={colors.muted} />
-      ) : !grants.length ? (
-        <Text style={s.muted}>No saved permissions. Approvals ask every time.</Text>
-      ) : (
-        grants.map((grant) => (
-          <View
-            key={grant.id}
-            style={[
-              s.between,
-              {
-                gap: 15,
-                paddingVertical: 14,
-                borderBottomWidth: 1,
-                borderBottomColor: colors.line,
-              },
-            ]}
-          >
-            <View style={{ flex: 1, gap: 3 }}>
-              <Text style={[s.text, { flexShrink: 1 }]} numberOfLines={1}>
-                {grantText(grant)}
-              </Text>
-              <Text style={s.small}>Saved {relativeDate(grant.createdAt)}</Text>
-            </View>
-            <Button small danger busy={busyId === grant.id} onPress={() => void revoke(grant.id)}>
-              Revoke
-            </Button>
-          </View>
-        ))
+    <VStack className="gap-4">
+      <Text className="text-sm leading-5 text-muted-foreground">
+        Task and always approvals skip future reviews. Revoke any time.
+      </Text>
+      {!!error && (
+        <Text accessibilityRole="alert" className="text-sm text-destructive">
+          {error}
+        </Text>
       )}
-    </View>
+      {!grants ? (
+        <Spinner className="py-3 text-muted-foreground" />
+      ) : !grants.length ? (
+        <Text className="text-sm text-muted-foreground">
+          No saved permissions. Approvals ask every time.
+        </Text>
+      ) : (
+        <View className="overflow-hidden rounded-2xl border border-border bg-card">
+          {grants.map((grant, index) => (
+            <View key={grant.id}>
+              <View className="flex-row items-center gap-3 px-3.5 py-3">
+                <View className="flex-1 gap-1">
+                  <Text numberOfLines={1} className="text-[16px] font-medium text-foreground">
+                    {grantText(grant)}
+                  </Text>
+                  <Text className="text-[13px] text-muted-foreground">
+                    Saved {relativeDate(grant.createdAt)}
+                  </Text>
+                </View>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onPress={() => void revoke(grant.id)}
+                  isDisabled={busyId === grant.id}
+                >
+                  {busyId === grant.id && <ButtonSpinner className="text-destructive" />}
+                  <ButtonText className="text-destructive">Revoke</ButtonText>
+                </Button>
+              </View>
+              {index < grants.length - 1 && <View className="h-px bg-border" />}
+            </View>
+          ))}
+        </View>
+      )}
+    </VStack>
   );
 }

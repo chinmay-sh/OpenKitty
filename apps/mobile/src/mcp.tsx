@@ -1,6 +1,12 @@
-import { useEffect, useState } from "react";
-import { ActivityIndicator, Switch, Text, View } from "react-native";
-import { Button, colors, ErrorNotice, Field, relativeDate, s } from "./ui";
+import { type ReactNode, useEffect, useState } from "react";
+import { View } from "react-native";
+import { Button, ButtonSpinner, ButtonText } from "@/components/ui/button";
+import { Input, InputField } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
+import { Text } from "@/components/ui/text";
+import { VStack } from "@/components/ui/vstack";
+import { relativeDate } from "./ui";
 import { useWorkspace } from "./workspace";
 
 interface McpServer {
@@ -145,130 +151,166 @@ export function McpSection() {
     }
   }
   return (
-    <View style={{ gap: 4 }}>
-      <Text style={s.muted}>
+    <VStack className="gap-4">
+      <Text className="text-sm leading-5 text-muted-foreground">
         Connect MCP servers to give your agent new tools. You can also just ask in chat, e.g. “Add
         the MCP server at https://… and call it Docs”.
       </Text>
-      <ErrorNotice error={error} />
+      {!!error && (
+        <Text accessibilityRole="alert" className="text-sm text-destructive">
+          {error}
+        </Text>
+      )}
       {!servers ? (
-        <ActivityIndicator style={{ paddingVertical: 12 }} color={colors.muted} />
+        <Spinner className="py-3 text-muted-foreground" />
       ) : !servers.length ? (
-        <Text style={s.muted}>No MCP servers yet.</Text>
+        <Text className="text-sm text-muted-foreground">No MCP servers yet.</Text>
       ) : (
-        servers.map((server) => {
-          const test = tests[server.id];
-          return (
-            <View
-              key={server.id}
-              style={{
-                gap: 10,
-                paddingVertical: 14,
-                borderBottomWidth: 1,
-                borderBottomColor: colors.line,
-              }}
-            >
-              <View style={[s.between, { gap: 15 }]}>
-                <View style={{ flex: 1, gap: 3 }}>
-                  <Text style={[s.text, { flexShrink: 1 }]} numberOfLines={1}>
-                    {server.name}
-                  </Text>
-                  <Text style={s.small}>
-                    {urlHost(server.url)} · Added {relativeDate(server.createdAt)}
-                  </Text>
-                  {!!server.authHeaderName && (
-                    <Text style={s.small}>Auth: {server.authHeaderName}</Text>
-                  )}
+        <View className="overflow-hidden rounded-2xl border border-border bg-card">
+          {servers.map((server, index) => {
+            const test = tests[server.id];
+            return (
+              <View key={server.id}>
+                <View className="flex-row items-center gap-3 px-3.5 py-3">
+                  <View className="flex-1 gap-1">
+                    <Text numberOfLines={1} className="text-[16px] font-medium text-foreground">
+                      {server.name}
+                    </Text>
+                    <Text className="text-[13px] text-muted-foreground">
+                      {urlHost(server.url)} · Added {relativeDate(server.createdAt)}
+                    </Text>
+                    {!!server.authHeaderName && (
+                      <Text className="text-[13px] text-muted-foreground">
+                        Auth: {server.authHeaderName}
+                      </Text>
+                    )}
+                  </View>
+                  <Switch
+                    accessibilityLabel={`Enable ${server.name}`}
+                    value={server.enabled}
+                    disabled={busyId === server.id || togglingId === server.id}
+                    onValueChange={() => void toggle(server)}
+                  />
                 </View>
-                <Switch
-                  accessibilityLabel={`Enable ${server.name}`}
-                  value={server.enabled}
-                  disabled={busyId === server.id || togglingId === server.id}
-                  onValueChange={() => void toggle(server)}
-                  trackColor={{ false: "#D8DBDE", true: colors.blueDark }}
-                />
+                <View className="flex-row flex-wrap items-center gap-2.5 px-3.5 pb-3">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onPress={() => void runTest(server)}
+                    isDisabled={busyId === server.id}
+                  >
+                    {test?.state === "running" && <ButtonSpinner className="text-foreground" />}
+                    <ButtonText>Test</ButtonText>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    onPress={() => void remove(server)}
+                    isDisabled={togglingId === server.id}
+                  >
+                    {busyId === server.id && <ButtonSpinner className="text-white" />}
+                    <ButtonText>Remove</ButtonText>
+                  </Button>
+                </View>
+                {test?.state === "ok" && (
+                  <View className="mx-3.5 mb-3 rounded-xl bg-muted p-3">
+                    <Text className="text-[13px] text-muted-foreground">
+                      {test.tools.length
+                        ? `Tools: ${test.tools.map((tool) => tool.name).join(", ")}`
+                        : "Connected, but the server listed no tools."}
+                    </Text>
+                  </View>
+                )}
+                {test?.state === "failed" && (
+                  <View className="mx-3.5 mb-3 rounded-xl bg-muted p-3">
+                    <Text className="text-[13px] text-muted-foreground">{test.error}</Text>
+                  </View>
+                )}
+                {index < servers.length - 1 && <View className="h-px bg-border" />}
               </View>
-              <View style={[s.row, { gap: 10, flexWrap: "wrap" }]}>
-                <Button
-                  small
-                  busy={test?.state === "running"}
-                  disabled={busyId === server.id}
-                  onPress={() => void runTest(server)}
-                >
-                  Test
-                </Button>
-                <Button
-                  small
-                  danger
-                  busy={busyId === server.id}
-                  disabled={togglingId === server.id}
-                  onPress={() => void remove(server)}
-                >
-                  Remove
-                </Button>
-              </View>
-              {test?.state === "ok" && (
-                <Text style={[s.small, { color: "#248258" }]}>
-                  {test.tools.length
-                    ? `Tools: ${test.tools.map((tool) => tool.name).join(", ")}`
-                    : "Connected, but the server listed no tools."}
-                </Text>
-              )}
-              {test?.state === "failed" && (
-                <Text style={[s.small, { color: colors.danger }]}>{test.error}</Text>
-              )}
-            </View>
-          );
-        })
+            );
+          })}
+        </View>
       )}
       {adding ? (
-        <View style={{ gap: 12, marginTop: 16 }}>
-          <Text style={s.label}>Add MCP server</Text>
-          <Field label="Name" value={name} onChangeText={setName} placeholder="Docs" />
-          <Field
-            label="Server URL"
-            value={url}
-            onChangeText={setUrl}
-            placeholder="https://mcp.example.com/mcp"
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-          />
-          <Field
-            label="Auth header"
-            value={authHeaderName}
-            onChangeText={setAuthHeaderName}
-            placeholder="Authorization"
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          <Field
-            label="Auth value"
-            value={authHeaderValue}
-            onChangeText={setAuthHeaderValue}
-            placeholder="Bearer …"
-            secureTextEntry
-          />
-          <View style={[s.row, { gap: 10, flexWrap: "wrap" }]}>
-            <Button primary busy={busy} onPress={() => void add()}>
-              Add server
+        <View className="gap-4 rounded-2xl border border-border bg-card p-4">
+          <Text className="text-base font-semibold text-foreground">Add MCP server</Text>
+          <Field label="Name">
+            <Input className="h-12 rounded-xl">
+              <InputField value={name} onChangeText={setName} placeholder="Docs" />
+            </Input>
+          </Field>
+          <Field label="Server URL">
+            <Input className="h-12 rounded-xl">
+              <InputField
+                value={url}
+                onChangeText={setUrl}
+                placeholder="https://mcp.example.com/mcp"
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+              />
+            </Input>
+          </Field>
+          <Field label="Auth header">
+            <Input className="h-12 rounded-xl">
+              <InputField
+                value={authHeaderName}
+                onChangeText={setAuthHeaderName}
+                placeholder="Authorization"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+            </Input>
+          </Field>
+          <Field label="Auth value">
+            <Input className="h-12 rounded-xl">
+              <InputField
+                value={authHeaderValue}
+                onChangeText={setAuthHeaderValue}
+                placeholder="Bearer …"
+                secureTextEntry
+              />
+            </Input>
+          </Field>
+          <View className="flex-row flex-wrap items-center gap-2.5">
+            <Button
+              size="lg"
+              className="h-12 rounded-xl"
+              onPress={() => void add()}
+              isDisabled={busy}
+            >
+              {busy && <ButtonSpinner className="text-primary-foreground" />}
+              <ButtonText>Add server</ButtonText>
             </Button>
             <Button
-              disabled={busy}
+              size="lg"
+              variant="outline"
+              className="h-12 rounded-xl"
+              isDisabled={busy}
               onPress={() => {
                 setAdding(false);
                 clearSecret();
               }}
             >
-              Cancel
+              <ButtonText>Cancel</ButtonText>
             </Button>
           </View>
         </View>
       ) : (
-        <Button small onPress={() => setAdding(true)}>
-          Add MCP server
+        <Button className="self-start px-5" onPress={() => setAdding(true)}>
+          <ButtonText>Add MCP server</ButtonText>
         </Button>
       )}
-    </View>
+    </VStack>
+  );
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <VStack className="gap-2">
+      <Text className="text-sm font-medium text-foreground">{label}</Text>
+      {children}
+    </VStack>
   );
 }

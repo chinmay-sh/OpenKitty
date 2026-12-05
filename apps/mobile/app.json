@@ -21,9 +21,11 @@
     "web": {
       "bundler": "metro",
       "name": "OpenKitty — your self-hosted agent",
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "output": "single"
     },
     "plugins": [
+      "expo-router",
       "expo-document-picker",
       "@config-plugins/react-native-blob-util",
       "@config-plugins/react-native-pdf",
@@ -42,7 +44,7 @@
         }
       ],
       [
-        "@siteed/expo-audio-studio",
+        "@siteed/audio-studio",
         {
           "enablePhoneStateHandling": false,
           "enableNotifications": false,
@@ -57,7 +59,9 @@
             "usesCleartextTraffic": true
           }
         }
-      ]
+      ],
+      "expo-sharing",
+      "expo-status-bar"
     ],
     "icon": "./assets/icon.png"
   }

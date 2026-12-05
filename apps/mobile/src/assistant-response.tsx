@@ -1,46 +1,72 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Linking, Text, type TextStyle } from "react-native";
 import Markdown, { type MarkdownStyles, type RenderRules } from "react-native-markdown-renderer";
 import { assistantMarkdown, isSafeAssistantUrl } from "./assistant-markdown";
-import { colors, ErrorNotice } from "./ui";
+import { type Palette, usePalette } from "./theme/palette";
+import { ErrorNotice } from "./ui";
 
-const textStyle = { color: colors.text, fontSize: 16, lineHeight: 24 };
-const style: Partial<MarkdownStyles> = {
-  text: textStyle,
-  paragraph: { marginTop: 0, marginBottom: 6 },
-  list: { marginBottom: 6 },
-  // The library's list items use flex: 1, which collapses to zero width inside a chat bubble
-  // that shrinks to fit its text; size items to their content and let them wrap instead.
-  listItem: { flex: 0, flexShrink: 1 },
-  headingContainer: { marginTop: 8, marginBottom: 4 },
-  heading1: { fontSize: 21, lineHeight: 27 },
-  heading2: { fontSize: 19, lineHeight: 25 },
-  heading3: { fontSize: 17, lineHeight: 23 },
-  link: { color: colors.blueDark, textDecorationLine: "underline" },
-  codeInline: { backgroundColor: "#E2E4E7", color: colors.text },
-  codeBlock: { backgroundColor: "#E2E4E7", color: colors.text },
-};
-const renderCodeBlock: RenderRules["fence"] = (node, _children, _parent, styles) => (
-  <Text key={node.key} selectable style={styles.codeBlock as TextStyle}>
-    {node.content.replace(/\n$/, "")}
-  </Text>
-);
-const rules: RenderRules = {
-  textgroup: (node, children) => (
-    <Text key={node.key} selectable style={textStyle}>
-      {children}
-    </Text>
-  ),
-  image: (node) => (
-    <Text key={node.key} selectable style={{ color: colors.muted }}>
-      {node.attributes.alt ? `[Image: ${node.attributes.alt}]` : "[Image]"}
-    </Text>
-  ),
-  code_block: renderCodeBlock,
-  fence: renderCodeBlock,
-};
+/** Markdown styles from the theme, so replies read correctly in light and dark. */
+function markdownStyles(c: Palette) {
+  const text = { color: c.foreground, fontSize: 16, lineHeight: 24 };
+  const code = { backgroundColor: c.muted, color: c.foreground };
+  const style: Partial<MarkdownStyles> = {
+    text,
+    paragraph: { marginTop: 0, marginBottom: 8 },
+    list: { marginBottom: 8 },
+    // The library's list items use flex: 1 (basis 0) and flexWrap: wrap; both collapse items to a
+    // narrow column inside a container that shrinks to fit its text (on web `flex: 0` does too).
+    // Drop the shorthand so items start at their content width, then fill or shrink within the row.
+    listItem: { flex: undefined, flexGrow: 1, flexShrink: 1, flexWrap: "nowrap" },
+    listUnorderedItemIcon: {
+      marginLeft: 6,
+      marginRight: 10,
+      lineHeight: 24,
+      color: c.mutedForeground,
+    },
+    listOrderedItemIcon: {
+      marginLeft: 6,
+      marginRight: 10,
+      lineHeight: 24,
+      color: c.mutedForeground,
+    },
+    headingContainer: { marginTop: 10, marginBottom: 4 },
+    heading1: { fontSize: 21, lineHeight: 27, fontWeight: "700", color: c.foreground },
+    heading2: { fontSize: 19, lineHeight: 25, fontWeight: "700", color: c.foreground },
+    heading3: { fontSize: 17, lineHeight: 23, fontWeight: "600", color: c.foreground },
+    strong: { fontWeight: "700" },
+    link: { color: c.primary, textDecorationLine: "underline" },
+    blockquote: { borderLeftWidth: 3, borderLeftColor: c.border, paddingLeft: 12 },
+    hr: { backgroundColor: c.border, height: 1 },
+    codeInline: { ...code, borderRadius: 4 },
+    codeBlock: { ...code, padding: 12, borderRadius: 12 },
+  };
+  return { text, style };
+}
 
 export function AssistantResponse({ content }: { content: string }) {
+  const c = usePalette();
+  const { text, style } = useMemo(() => markdownStyles(c), [c]);
+  const rules = useMemo<RenderRules>(() => {
+    const renderCodeBlock: RenderRules["fence"] = (node, _children, _parent, styles) => (
+      <Text key={node.key} selectable style={styles.codeBlock as TextStyle}>
+        {node.content.replace(/\n$/, "")}
+      </Text>
+    );
+    return {
+      textgroup: (node, children) => (
+        <Text key={node.key} selectable style={text}>
+          {children}
+        </Text>
+      ),
+      image: (node) => (
+        <Text key={node.key} selectable style={{ color: c.mutedForeground }}>
+          {node.attributes.alt ? `[Image: ${node.attributes.alt}]` : "[Image]"}
+        </Text>
+      ),
+      code_block: renderCodeBlock,
+      fence: renderCodeBlock,
+    };
+  }, [text, c.mutedForeground]);
   const [linkError, setLinkError] = useState("");
   const onLinkPress = useCallback((url: string) => {
     if (!isSafeAssistantUrl(url)) return false;

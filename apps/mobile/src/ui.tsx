@@ -1,8 +1,11 @@
+import { Stack } from "expo-router";
 import { ArrowUpRight, Check, ChevronRight, type LucideIcon, X } from "lucide-react-native";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext } from "react";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import {
   ActivityIndicator,
   Image,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
   ScrollView,
@@ -243,6 +246,24 @@ export function ErrorNotice({ error }: { error?: string }) {
     </View>
   ) : null;
 }
+/**
+ * Inside a screen route, a Sheet draws as that screen (header title, back button, scrolling body)
+ * instead of a pop-up. Only the outermost Sheet does; one nested inside it is a pop-up again.
+ */
+const SheetAsScreen = createContext<false | "screen" | "page">(false);
+/**
+ * "screen": the title goes in the stack header. "page": a tab, whose header belongs to the tab
+ * bar, so the title is a large heading at the top of the page.
+ */
+export function SheetsAsScreen({
+  as = "screen",
+  children,
+}: {
+  as?: "screen" | "page";
+  children: ReactNode;
+}) {
+  return <SheetAsScreen.Provider value={as}>{children}</SheetAsScreen.Provider>;
+}
 export function Sheet({
   title,
   subtitle,
@@ -256,12 +277,42 @@ export function Sheet({
   onClose: () => void;
   wide?: boolean;
 }) {
+  const asScreen = useContext(SheetAsScreen);
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const compact = width < 600;
+  if (asScreen)
+    return (
+      <SheetAsScreen.Provider value={false}>
+        {asScreen === "screen" && <Stack.Screen options={{ title }} />}
+        <KeyboardAwareScrollView
+          keyboardShouldPersistTaps="handled"
+          bottomOffset={24}
+          contentContainerStyle={{
+            padding: compact ? 20 : 28,
+            paddingBottom: Math.max(insets.bottom, 16) + 24,
+            width: "100%",
+            maxWidth: wide ? 1050 : 760,
+            alignSelf: "center",
+          }}
+        >
+          {asScreen === "page" && (
+            <Text style={[s.title, { fontSize: 30, marginTop: insets.top + 8, marginBottom: 6 }]}>
+              {title}
+            </Text>
+          )}
+          {!!subtitle && <Text style={[s.muted, { marginBottom: 18 }]}>{subtitle}</Text>}
+          {children}
+        </KeyboardAwareScrollView>
+      </SheetAsScreen.Provider>
+    );
   return (
     <Modal transparent animationType={compact ? "slide" : "fade"} visible onRequestClose={onClose}>
-      <View style={[s.modalShade, compact && { padding: 0, justifyContent: "flex-end" }]}>
+      {/* Padding keeps fields in the sheet above the keyboard (Android is edge-to-edge). */}
+      <KeyboardAvoidingView
+        behavior="padding"
+        style={[s.modalShade, compact && { padding: 0, justifyContent: "flex-end" }]}
+      >
         <View
           accessibilityViewIsModal
           style={[
@@ -306,7 +357,7 @@ export function Sheet({
             {children}
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

@@ -1,6 +1,11 @@
-import { useEffect, useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
-import { Button, colors, ErrorNotice, Field, relativeDate, s } from "./ui";
+import { type ReactNode, useEffect, useState } from "react";
+import { View } from "react-native";
+import { Button, ButtonSpinner, ButtonText } from "@/components/ui/button";
+import { Input, InputField } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
+import { Text } from "@/components/ui/text";
+import { VStack } from "@/components/ui/vstack";
+import { relativeDate } from "./ui";
 import { useWorkspace } from "./workspace";
 
 interface VaultEntry {
@@ -102,118 +107,152 @@ export function VaultSection() {
     }
   }
   return (
-    <View style={{ gap: 4 }}>
-      <Text style={s.heading}>Secret vault</Text>
-      <Text style={s.small}>
+    <VStack className="gap-4">
+      <Text className="text-sm leading-5 text-muted-foreground">
         Your agent sees only a stand-in token. The server adds the real secret to requests sent to
         this host, and nowhere else.
       </Text>
-      <ErrorNotice error={error} />
+      {!!error && (
+        <Text accessibilityRole="alert" className="text-sm text-destructive">
+          {error}
+        </Text>
+      )}
       {!secrets ? (
-        <ActivityIndicator style={{ paddingVertical: 12 }} color={colors.muted} />
+        <Spinner className="py-3 text-muted-foreground" />
       ) : !secrets.length ? (
-        <Text style={s.muted}>No saved secrets.</Text>
+        <Text className="text-sm text-muted-foreground">No saved secrets yet.</Text>
       ) : (
-        secrets.map((entry) => (
-          <View
-            key={entry.id}
-            style={[
-              s.between,
-              {
-                gap: 15,
-                paddingVertical: 14,
-                borderBottomWidth: 1,
-                borderBottomColor: colors.line,
-              },
-            ]}
-          >
-            <View style={{ flex: 1, gap: 3 }}>
-              <Text style={[s.text, { flexShrink: 1 }]} numberOfLines={1}>
-                {entry.label}
-              </Text>
-              <Text style={s.small}>
-                {entry.host} · Added {relativeDate(entry.createdAt)}
-              </Text>
+        <View className="overflow-hidden rounded-2xl border border-border bg-card">
+          {secrets.map((entry, index) => (
+            <View key={entry.id}>
+              <View className="flex-row items-center gap-3 px-3.5 py-3">
+                <View className="flex-1 gap-1">
+                  <Text numberOfLines={1} className="text-[16px] font-medium text-foreground">
+                    {entry.label}
+                  </Text>
+                  <Text className="text-[13px] text-muted-foreground">
+                    {entry.host} · Added {relativeDate(entry.createdAt)}
+                  </Text>
+                </View>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onPress={() => void remove(entry.id)}
+                  isDisabled={busyId === entry.id}
+                >
+                  {busyId === entry.id && <ButtonSpinner className="text-white" />}
+                  <ButtonText>Delete</ButtonText>
+                </Button>
+              </View>
+              {index < secrets.length - 1 && <View className="h-px bg-border" />}
             </View>
-            <Button small danger busy={busyId === entry.id} onPress={() => void remove(entry.id)}>
-              Delete
-            </Button>
-          </View>
-        ))
+          ))}
+        </View>
       )}
       {confirming ? (
-        <View style={{ gap: 12, marginTop: 16 }}>
-          <Text style={s.label}>Confirm destination</Text>
-          <Text style={s.text}>
-            Only send this secret to <Text style={{ fontWeight: "600" }}>{confirming}</Text>?
+        <View className="gap-4 rounded-2xl border border-border bg-card p-4">
+          <Text className="text-base font-semibold text-foreground">Confirm destination</Text>
+          <Text className="text-sm text-foreground">
+            Only send this secret to{" "}
+            <Text className="font-semibold text-foreground">{confirming}</Text>?
           </Text>
-          <Field
-            label="Type the host to confirm"
-            value={confirmHost}
-            onChangeText={setConfirmHost}
-            placeholder={confirming}
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          <View style={[s.row, { gap: 10, flexWrap: "wrap" }]}>
+          <Field label="Type the host to confirm">
+            <Input className="h-12 rounded-xl">
+              <InputField
+                value={confirmHost}
+                onChangeText={setConfirmHost}
+                placeholder={confirming}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+            </Input>
+          </Field>
+          <View className="flex-row flex-wrap items-center gap-2.5">
             <Button
-              primary
-              busy={busy}
-              disabled={confirmHost.trim().toLowerCase() !== confirming}
+              size="lg"
+              className="h-12 rounded-xl"
               onPress={() => void save()}
+              isDisabled={busy || confirmHost.trim().toLowerCase() !== confirming}
             >
-              Confirm
+              {busy && <ButtonSpinner className="text-primary-foreground" />}
+              <ButtonText>Confirm</ButtonText>
             </Button>
             <Button
-              disabled={busy}
+              size="lg"
+              variant="outline"
+              className="h-12 rounded-xl"
+              isDisabled={busy}
               onPress={() => {
                 setConfirming(undefined);
                 clearSecret();
               }}
             >
-              Cancel
+              <ButtonText>Cancel</ButtonText>
             </Button>
           </View>
         </View>
       ) : adding ? (
-        <View style={{ gap: 12, marginTop: 16 }}>
-          <Text style={s.label}>Add secret</Text>
-          <Field label="Label" value={label} onChangeText={setLabel} placeholder="GitHub key" />
-          <Field
-            label="Secret"
-            value={secret}
-            onChangeText={setSecret}
-            placeholder="Paste the real secret"
-            secureTextEntry
-          />
-          <Field
-            label="API host"
-            value={host}
-            onChangeText={setHost}
-            placeholder="api.github.com"
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          <View style={[s.row, { gap: 10, flexWrap: "wrap" }]}>
-            <Button busy={busy} onPress={review}>
-              Add secret
+        <View className="gap-4 rounded-2xl border border-border bg-card p-4">
+          <Text className="text-base font-semibold text-foreground">Add secret</Text>
+          <Field label="Label">
+            <Input className="h-12 rounded-xl">
+              <InputField value={label} onChangeText={setLabel} placeholder="GitHub key" />
+            </Input>
+          </Field>
+          <Field label="Secret">
+            <Input className="h-12 rounded-xl">
+              <InputField
+                value={secret}
+                onChangeText={setSecret}
+                placeholder="Paste the real secret"
+                secureTextEntry
+              />
+            </Input>
+          </Field>
+          <Field label="API host">
+            <Input className="h-12 rounded-xl">
+              <InputField
+                value={host}
+                onChangeText={setHost}
+                placeholder="api.github.com"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+            </Input>
+          </Field>
+          <View className="flex-row flex-wrap items-center gap-2.5">
+            <Button size="lg" className="h-12 rounded-xl" onPress={review} isDisabled={busy}>
+              {busy && <ButtonSpinner className="text-primary-foreground" />}
+              <ButtonText>Add secret</ButtonText>
             </Button>
             <Button
-              disabled={busy}
+              size="lg"
+              variant="outline"
+              className="h-12 rounded-xl"
+              isDisabled={busy}
               onPress={() => {
                 setAdding(false);
                 clearSecret();
               }}
             >
-              Cancel
+              <ButtonText>Cancel</ButtonText>
             </Button>
           </View>
         </View>
       ) : (
-        <Button small onPress={() => setAdding(true)}>
-          Add secret
+        <Button className="self-start px-5" onPress={() => setAdding(true)}>
+          <ButtonText>Add secret</ButtonText>
         </Button>
       )}
-    </View>
+    </VStack>
+  );
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <VStack className="gap-2">
+      <Text className="text-sm font-medium text-foreground">{label}</Text>
+      {children}
+    </VStack>
   );
 }

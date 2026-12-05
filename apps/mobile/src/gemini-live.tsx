@@ -1,4 +1,4 @@
-import { type AudioDataEvent, useAudioRecorder } from "@siteed/expo-audio-studio";
+import { type AudioDataEvent, useAudioRecorder } from "@siteed/audio-studio";
 import { requestRecordingPermissionsAsync, setAudioModeAsync } from "expo-audio";
 import { ExpoSpeechRecognitionModule } from "expo-speech-recognition";
 import { useEffect, useRef, useState } from "react";

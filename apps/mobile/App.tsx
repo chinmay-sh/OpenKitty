@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
+  KeyboardAvoidingView,
   Pressable,
   ScrollView,
   Text,
@@ -32,7 +33,14 @@ import {
   IdeasScreen,
 } from "./src/agent-ui";
 import { AgentWorkspaceProvider, useAgentWorkspace } from "./src/agent-workspace";
-import { API_URL, createSession, DEFAULT_API_URL, FuseApi, setApiUrl } from "./src/api";
+import {
+  API_URL,
+  checkSession,
+  createSession,
+  DEFAULT_API_URL,
+  FuseApi,
+  setApiUrl,
+} from "./src/api";
 import { ChatScreen, WorkspaceTools } from "./src/chat";
 import { ChatArtifactTools } from "./src/chat-artifacts";
 import { ComputerEntry } from "./src/computer";
@@ -75,7 +83,8 @@ export default function App() {
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const connect = useCallback(async (key?: string, serverUrl?: string, quiet = false) => {
-    setBusy(true);
+    // The quiet keyless attempt runs behind the form, so a slow or wrong address never blocks it.
+    if (!quiet) setBusy(true);
     setError("");
     try {
       if (serverUrl !== undefined) setApiUrl(serverUrl);
@@ -88,7 +97,7 @@ export default function App() {
       // shows the form instead of an error the person did not cause.
       if (!(quiet && /access key/i.test(message))) setError(message);
     } finally {
-      setBusy(false);
+      if (!quiet) setBusy(false);
     }
   }, []);
   const signOut = useCallback(() => {
@@ -103,16 +112,12 @@ export default function App() {
         setServer(API_URL);
       }
       // Reuse the stored device session when the server still accepts it.
-      if (saved.token) {
-        const check = await fetch(`${API_URL}/api/sessions`, {
-          headers: { Authorization: `Bearer ${saved.token}` },
-        }).catch(() => undefined);
-        if (check?.ok) {
-          setToken(saved.token);
-          setBusy(false);
-          return;
-        }
+      if (saved.token && (await checkSession(saved.token))) {
+        setToken(saved.token);
+        setBusy(false);
+        return;
       }
+      setBusy(false);
       await connect(undefined, undefined, true);
     })();
   }, [connect]);
@@ -127,53 +132,59 @@ export default function App() {
           <WorkspaceApp token={token} onSignOut={signOut} />
         </CopilotKitProvider>
       ) : (
-        <SafeAreaView
-          style={{
-            flex: 1,
-            backgroundColor: colors.canvas,
-            justifyContent: "center",
-            alignItems: "center",
-            padding: 24,
-          }}
-        >
-          <View style={{ width: "100%", maxWidth: 420, gap: 22, alignItems: "center" }}>
-            <Mascot size={72} />
-            <Text
-              style={{ fontSize: 32, color: colors.text, letterSpacing: -1, fontWeight: "500" }}
+        <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }}>
+          {/* Android is edge-to-edge, so the window no longer resizes for the keyboard: pad and
+              scroll instead, or the fields sit behind it. */}
+          <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{
+                flexGrow: 1,
+                justifyContent: "center",
+                alignItems: "center",
+                padding: 24,
+              }}
             >
-              Welcome to OpenKitty.
-            </Text>
-            <Text style={[s.muted, { textAlign: "center" }]}>A little room for your day.</Text>
-            {busy ? (
-              <ActivityIndicator color={colors.blueDark} />
-            ) : (
-              <Card style={{ width: "100%" }}>
-                <ErrorNotice error={error} />
-                <Field
-                  label="Server address"
-                  value={server}
-                  onChangeText={setServer}
-                  autoCapitalize="none"
-                  placeholder="https://openkitty.example.ts.net"
-                />
-                <Field
-                  label="Workspace access key"
-                  value={accessKey}
-                  onChangeText={setAccessKey}
-                  secureTextEntry
-                  placeholder="Required for a live workspace"
-                />
-                <Button primary onPress={() => void connect(accessKey || undefined, server)}>
-                  Open workspace
-                </Button>
-                <Text style={[s.small, { marginTop: 15 }]}>
-                  The access key is in your server&apos;s logs:{" "}
-                  <Text style={{ fontWeight: "600" }}>docker compose logs openkitty</Text>. Local
-                  sample workspaces open without one.
+              <View style={{ width: "100%", maxWidth: 420, gap: 22, alignItems: "center" }}>
+                <Mascot size={72} />
+                <Text
+                  style={{ fontSize: 32, color: colors.text, letterSpacing: -1, fontWeight: "500" }}
+                >
+                  Welcome to OpenKitty.
                 </Text>
-              </Card>
-            )}
-          </View>
+                <Text style={[s.muted, { textAlign: "center" }]}>A little room for your day.</Text>
+                {busy ? (
+                  <ActivityIndicator color={colors.blueDark} />
+                ) : (
+                  <Card style={{ width: "100%" }}>
+                    <ErrorNotice error={error} />
+                    <Field
+                      label="Server address"
+                      value={server}
+                      onChangeText={setServer}
+                      autoCapitalize="none"
+                      placeholder="https://openkitty.example.ts.net"
+                    />
+                    <Field
+                      label="Workspace access key"
+                      value={accessKey}
+                      onChangeText={setAccessKey}
+                      secureTextEntry
+                      placeholder="Required for a live workspace"
+                    />
+                    <Button primary onPress={() => void connect(accessKey || undefined, server)}>
+                      Open workspace
+                    </Button>
+                    <Text style={[s.small, { marginTop: 15 }]}>
+                      The access key is in your server&apos;s logs:{" "}
+                      <Text style={{ fontWeight: "600" }}>docker compose logs openkitty</Text>.
+                      Local sample workspaces open without one.
+                    </Text>
+                  </Card>
+                )}
+              </View>
+            </ScrollView>
+          </KeyboardAvoidingView>
         </SafeAreaView>
       )}
     </SafeAreaProvider>
@@ -335,7 +346,9 @@ function WorkspaceShell({
         <View style={{ flex: 1, width: "100%", maxWidth: 760, alignSelf: "center" }}>
           <View
             style={{
-              height: desktop ? 146 : 122,
+              // minHeight, not height: with larger system font sizes the header grows instead of
+              // spilling the Computer pill under the chat.
+              minHeight: desktop ? 146 : 122,
               paddingTop: desktop ? 14 : 2,
               marginHorizontal: 20,
             }}

@@ -18,8 +18,19 @@ import {
   Trash2,
   X,
 } from "lucide-react-native";
-import { useEffect, useState } from "react";
-import { ActivityIndicator, Image, Linking, Platform, Text, View } from "react-native";
+import { type ReactNode, useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Image,
+  Linking,
+  Platform,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { Text as UIText } from "@/components/ui/text";
+import { usePalette } from "@/src/theme/palette";
 import {
   type ActionProposal,
   type Artifact,
@@ -102,6 +113,7 @@ export function Details({ detail }: { detail: Detail }) {
 }
 function MailDetail({ mail: m }: { mail: Mail }) {
   const { workspace: w, api, refresh, open, close } = useWorkspace();
+  const palette = usePalette();
   const [error, setError] = useState("");
   const [importing, setImporting] = useState("");
   async function importAttachment(reference: string) {
@@ -140,85 +152,113 @@ function MailDetail({ mail: m }: { mail: Mail }) {
     };
   }, [api, m.threadId, retry]);
   return (
-    <Sheet
-      title={m.subject}
-      subtitle={`${thread.length} message${thread.length === 1 ? "" : "s"} in this conversation`}
-      onClose={close}
-    >
-      {loading && (
-        <View style={[s.row, { gap: 10, paddingBottom: 20 }]}>
-          <ActivityIndicator color={colors.blueDark} />
-          <Text style={s.muted}>Loading the conversation…</Text>
-        </View>
-      )}
-      {thread.map((message) => (
-        <Card key={message.id} style={{ marginBottom: 16 }}>
-          <View style={s.between}>
-            <View style={{ gap: 4, flex: 1 }}>
-              <Text style={s.heading}>{message.sender}</Text>
-              <Text style={s.small}>{message.from}</Text>
-              <Text style={s.small}>To: {message.to.join(", ")}</Text>
-            </View>
-            <Text style={s.small}>
-              {dateLabel(message.date)} · {timeLabel(message.date)}
-            </Text>
+    <Sheet title={m.subject} onClose={close}>
+      <View className="gap-4">
+        <UIText className="text-xl font-semibold leading-7 text-foreground">{m.subject}</UIText>
+        <UIText className="-mt-2 text-xs text-muted-foreground">
+          {thread.length} message{thread.length === 1 ? "" : "s"} in this conversation
+        </UIText>
+        {loading && (
+          <View className="flex-row items-center gap-2.5">
+            <ActivityIndicator color={palette.primary} />
+            <UIText className="text-sm text-muted-foreground">Loading the conversation…</UIText>
           </View>
-          <View style={s.divider} />
-          <Text selectable style={[s.text, { lineHeight: 25 }]}>
-            {message.body}
-          </Text>
-          {message.attachments.map((id) => {
-            const file = w.files.find((f) => f.id === id);
-            return file ? (
-              <LinkRow
-                key={id}
-                title={file.name}
-                detail={`${file.pageCount} pages · PDF attachment`}
-                icon={FileText}
-                onPress={() => open({ type: "file", file })}
-              />
-            ) : (
-              <Button
-                key={id}
-                busy={importing === id}
-                icon={FileText}
-                onPress={() => void importAttachment(id)}
-              >
-                {decodeURIComponent(id.split(":").slice(2).join(":")) || "Open attachment"}
-              </Button>
-            );
-          })}
-        </Card>
-      ))}
-      <ErrorNotice error={error} />
-      {!!error && <Button onPress={() => setRetry(retry + 1)}>Reload conversation</Button>}
-      <Button
-        primary
-        icon={Reply}
-        style={{ alignSelf: "flex-start" }}
-        onPress={() =>
-          open({
-            type: "email",
-            draft: {
-              to: [m.from],
-              subject: /^re:/i.test(m.subject) ? m.subject : `Re: ${m.subject}`,
-              body: "",
-              cc: [],
-              bcc: [],
-              attachmentIds: [],
-              threadId: m.threadId,
-              replyToMessageId: m.id,
-            },
-          })
-        }
-      >
-        Write a reply
-      </Button>
+        )}
+        {thread.map((message) => (
+          <View key={message.id} className="gap-3 rounded-2xl border border-border bg-card p-4">
+            <View className="flex-row items-start gap-3">
+              <View className="h-10 w-10 items-center justify-center rounded-full bg-accent">
+                <UIText className="text-sm font-semibold text-primary">
+                  {message.sender
+                    .split(" ")
+                    .map((p) => p[0])
+                    .slice(0, 2)
+                    .join("")
+                    .toUpperCase()}
+                </UIText>
+              </View>
+              <View className="flex-1 gap-0.5">
+                <UIText className="text-[15px] font-semibold text-foreground">
+                  {message.sender}
+                </UIText>
+                <UIText numberOfLines={1} className="text-xs text-muted-foreground">
+                  {message.from} → {message.to.join(", ")}
+                </UIText>
+              </View>
+              <UIText className="text-xs text-muted-foreground">
+                {dateLabel(message.date)} · {timeLabel(message.date)}
+              </UIText>
+            </View>
+            <UIText selectable className="text-[15px] leading-6 text-foreground">
+              {message.body}
+            </UIText>
+            {message.attachments.map((id) => {
+              const file = w.files.find((f) => f.id === id);
+              return (
+                <Pressable
+                  key={id}
+                  accessibilityRole="button"
+                  disabled={importing === id}
+                  onPress={() => (file ? open({ type: "file", file }) : void importAttachment(id))}
+                  className="flex-row items-center gap-3 rounded-xl bg-muted px-3.5 py-3 active:opacity-70"
+                >
+                  {importing === id ? (
+                    <ActivityIndicator size="small" color={palette.primary} />
+                  ) : (
+                    <FileText size={17} color={palette.primary} />
+                  )}
+                  <View className="flex-1">
+                    <UIText numberOfLines={1} className="text-sm font-medium text-foreground">
+                      {file?.name ||
+                        decodeURIComponent(id.split(":").slice(2).join(":")) ||
+                        "Open attachment"}
+                    </UIText>
+                    {!!file && (
+                      <UIText className="text-xs text-muted-foreground">
+                        {file.pageCount} pages · PDF attachment
+                      </UIText>
+                    )}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
+        {!!error && (
+          <>
+            <UIText accessibilityRole="alert" className="text-sm text-destructive">
+              {error}
+            </UIText>
+            <ActionButton label="Reload conversation" onPress={() => setRetry(retry + 1)} />
+          </>
+        )}
+        <ActionButton
+          primary
+          icon={<Reply size={17} color={palette.primaryForeground} />}
+          label="Write a reply"
+          onPress={() =>
+            open({
+              type: "email",
+              draft: {
+                to: [m.from],
+                subject: /^re:/i.test(m.subject) ? m.subject : `Re: ${m.subject}`,
+                body: "",
+                cc: [],
+                bcc: [],
+                attachmentIds: [],
+                threadId: m.threadId,
+                replyToMessageId: m.id,
+              },
+            })
+          }
+        />
+      </View>
     </Sheet>
   );
 }
 function EmailEditor({ draft }: { draft?: Partial<EmailDraft> & { id?: string } }) {
   const { workspace: w, api, refresh, open, close, notify } = useWorkspace();
+  const palette = usePalette();
   const [to, setTo] = useState(draft?.to?.join(", ") || "");
   const [cc, setCc] = useState(draft?.cc?.join(", ") || "");
   const [bcc, setBcc] = useState(draft?.bcc?.join(", ") || "");
@@ -274,96 +314,118 @@ function EmailEditor({ draft }: { draft?: Partial<EmailDraft> & { id?: string } 
     }
   }
   return (
-    <Sheet
-      title={draft?.threadId ? "Write a reply" : "A new message"}
-      subtitle={`From ${w.profile.email} · saved privately in OpenKitty`}
-      onClose={close}
-    >
-      <Field
-        label="To"
-        value={to}
-        onChangeText={setTo}
-        placeholder="person@example.com"
-        autoCapitalize="none"
-        keyboardType="email-address"
-      />
-      <View style={{ flexDirection: "row", gap: 16 }}>
-        <View style={{ flex: 1 }}>
-          <Field
-            label="Cc"
-            value={cc}
-            onChangeText={setCc}
-            placeholder="Optional"
-            autoCapitalize="none"
+    <Sheet title={draft?.threadId ? "Reply" : "New message"} onClose={close}>
+      <View className="gap-4">
+        <UIText className="text-xs text-muted-foreground">
+          From {w.profile.email} · saved privately in OpenKitty
+        </UIText>
+        <View className="overflow-hidden rounded-2xl border border-border bg-card">
+          <ComposeLine
+            label="To"
+            value={to}
+            onChangeText={setTo}
+            placeholder="person@example.com"
+            keyboardType="email-address"
+          />
+          <ComposeLine label="Cc" value={cc} onChangeText={setCc} placeholder="Optional" />
+          <ComposeLine label="Bcc" value={bcc} onChangeText={setBcc} placeholder="Optional" />
+          <ComposeLine
+            label="Subject"
+            value={subject}
+            onChangeText={setSubject}
+            placeholder="What's it about?"
+            autoCapitalize="sentences"
+          />
+          <TextInput
+            accessibilityLabel="Message"
+            value={body}
+            onChangeText={setBody}
+            multiline
+            placeholder="Start your message…"
+            placeholderTextColor={palette.mutedForeground}
+            className="border-t border-border px-4 py-3.5 text-[15px] leading-6 text-foreground"
+            style={{ minHeight: 220, textAlignVertical: "top" }}
           />
         </View>
-        <View style={{ flex: 1 }}>
-          <Field
-            label="Bcc"
-            value={bcc}
-            onChangeText={setBcc}
-            placeholder="Optional"
-            autoCapitalize="none"
-          />
-        </View>
-      </View>
-      <Field
-        label="Subject"
-        value={subject}
-        onChangeText={setSubject}
-        placeholder="What’s on your mind?"
-      />
-      <Field
-        label="Message"
-        value={body}
-        onChangeText={setBody}
-        multiline
-        placeholder="Start your message…"
-        style={{ minHeight: 210 }}
-      />
-      {w.files.length > 0 && (
-        <Card style={{ padding: 16, marginBottom: 18 }}>
-          <Text style={[s.heading, { fontSize: 13, marginBottom: 5 }]}>Attachments</Text>
-          {w.files.map((f) => (
-            <CheckRow
-              key={f.id}
-              checked={attachments.includes(f.id)}
-              label={`${f.name} · ${Math.max(1, Math.round(f.size / 1024))} KB`}
-              onPress={() =>
-                setAttachments(
-                  attachments.includes(f.id)
-                    ? attachments.filter((id) => id !== f.id)
-                    : [...attachments, f.id],
-                )
-              }
-            />
-          ))}
-        </Card>
-      )}
-      <ErrorNotice error={error} />
-      <View style={[s.row, { gap: 10, flexWrap: "wrap" }]}>
-        <Button
+        {w.files.length > 0 && (
+          <View className="gap-1 rounded-2xl border border-border bg-card p-4">
+            <UIText className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Attachments
+            </UIText>
+            {w.files.map((f) => (
+              <CheckRow
+                key={f.id}
+                checked={attachments.includes(f.id)}
+                label={`${f.name} · ${Math.max(1, Math.round(f.size / 1024))} KB`}
+                onPress={() =>
+                  setAttachments(
+                    attachments.includes(f.id)
+                      ? attachments.filter((id) => id !== f.id)
+                      : [...attachments, f.id],
+                  )
+                }
+              />
+            ))}
+          </View>
+        )}
+        {!!error && (
+          <UIText accessibilityRole="alert" className="text-sm text-destructive">
+            {error}
+          </UIText>
+        )}
+        <ActionButton
           primary
-          icon={ShieldCheck}
           busy={busy === "review"}
           disabled={!!busy}
+          icon={<ShieldCheck size={17} color={palette.primaryForeground} />}
+          label="Review email"
           onPress={() => void save(true)}
-        >
-          Review email
-        </Button>
-        <Button
-          icon={Save}
+        />
+        <ActionButton
           busy={busy === "draft"}
           disabled={!!busy}
+          icon={<Save size={16} color={palette.foreground} />}
+          label="Save draft"
           onPress={() => void save(false)}
-        >
-          Save draft
-        </Button>
+        />
+        <UIText className="text-xs leading-5 text-muted-foreground">
+          You'll review the exact recipients, message, and attachments before anything is sent.
+        </UIText>
       </View>
-      <Text style={[s.small, { marginTop: 13 }]}>
-        You’ll review the exact recipients, message, and attachments before anything is sent.
-      </Text>
     </Sheet>
+  );
+}
+/** One labelled line of the compose card (To, Cc, Subject…). */
+function ComposeLine({
+  label,
+  value,
+  onChangeText,
+  placeholder,
+  keyboardType,
+  autoCapitalize = "none",
+}: {
+  label: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  placeholder?: string;
+  keyboardType?: "email-address";
+  autoCapitalize?: "none" | "sentences";
+}) {
+  const palette = usePalette();
+  return (
+    <View className="flex-row items-center gap-3 border-b border-border px-4 last:border-b-0">
+      <UIText className="w-16 text-sm text-muted-foreground">{label}</UIText>
+      <TextInput
+        accessibilityLabel={label}
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={palette.mutedForeground}
+        autoCapitalize={autoCapitalize}
+        keyboardType={keyboardType}
+        className="flex-1 py-3.5 text-[15px] text-foreground"
+      />
+    </View>
   );
 }
 function EventEditor({
@@ -377,6 +439,7 @@ function EventEditor({
 }) {
   const seed = e || draft;
   const { workspace: w, api, open, close, refresh } = useWorkspace();
+  const palette = usePalette();
   const initialStart = new Date();
   initialStart.setMinutes(0, 0, 0);
   initialStart.setHours(initialStart.getHours() + 1);
@@ -443,98 +506,117 @@ function EventEditor({
     }
   }
   return (
-    <Sheet
-      title={e ? "Make a little time" : "Something to look forward to"}
-      subtitle={
-        e ? "Edit this event, then review your changes." : "Create an event in your calendar."
-      }
-      onClose={close}
-    >
-      <Field
-        label="Event title"
-        value={title}
-        onChangeText={setTitle}
-        placeholder="What are you making time for?"
-      />
-      <CheckRow
-        label="All-day event"
-        checked={allDay}
-        onPress={() => {
-          try {
-            if (!allDay) {
-              const local = localDateTime(start, zone);
-              const endDay = new Date(`${local.date}T12:00:00Z`);
-              endDay.setUTCDate(endDay.getUTCDate() + 1);
-              setStart(local.date);
-              setEnd(endDay.toISOString().slice(0, 10));
-            } else {
-              setStart(zonedInstant(start, "09:00", zone));
-              setEnd(zonedInstant(start, "10:00", zone));
-            }
-            setAllDay(!allDay);
-            setError("");
-          } catch (cause) {
-            setError(cause instanceof Error ? cause.message : String(cause));
-          }
-        }}
-      />
-      <DateTimeEditor
-        label="Starts"
-        value={start}
-        onChange={setStart}
-        timeZone={zone}
-        allDay={allDay}
-      />
-      <DateTimeEditor label="Ends" value={end} onChange={setEnd} timeZone={zone} allDay={allDay} />
-      {allDay && (
-        <Text style={[s.small, { marginBottom: 15 }]}>
-          The end date is the day after the last day of your event.
-        </Text>
-      )}
-      <Field
-        label="Time zone"
-        value={zone}
-        onChangeText={setZone}
-        placeholder="America/Los_Angeles"
-      />
-      <Field
-        label="Location or meeting link"
-        value={location}
-        onChangeText={setLocation}
-        placeholder="Optional"
-      />
-      <Field
-        label="Attendees"
-        value={attendees}
-        onChangeText={setAttendees}
-        placeholder="Email addresses, separated by commas"
-      />
-      <Field
-        label="Notes"
-        value={description}
-        onChangeText={setDescription}
-        multiline
-        placeholder="Anything else to keep in mind?"
-      />
-      {!!conflicts.length && (
-        <Card style={{ backgroundColor: colors.orange, padding: 16, marginBottom: 16 }}>
-          <Text style={s.heading}>This time overlaps</Text>
-          {conflicts.map((c) => (
-            <Text key={c.id} style={s.muted}>
-              {c.title} · {timeLabel(c.start, c.timeZone)}–{timeLabel(c.end, c.timeZone)}
+    <Sheet title={e ? "Edit event" : "New event"} onClose={close}>
+      <View className="gap-4">
+        <UIText className="text-sm text-muted-foreground">
+          {e ? "Edit this event, then review your changes." : "Create an event in your calendar."}
+        </UIText>
+        <View className="gap-4 rounded-2xl border border-border bg-card p-4">
+          <Field
+            label="Event title"
+            value={title}
+            onChangeText={setTitle}
+            placeholder="What are you making time for?"
+          />
+          <CheckRow
+            label="All-day event"
+            checked={allDay}
+            onPress={() => {
+              try {
+                if (!allDay) {
+                  const local = localDateTime(start, zone);
+                  const endDay = new Date(`${local.date}T12:00:00Z`);
+                  endDay.setUTCDate(endDay.getUTCDate() + 1);
+                  setStart(local.date);
+                  setEnd(endDay.toISOString().slice(0, 10));
+                } else {
+                  setStart(zonedInstant(start, "09:00", zone));
+                  setEnd(zonedInstant(start, "10:00", zone));
+                }
+                setAllDay(!allDay);
+                setError("");
+              } catch (cause) {
+                setError(cause instanceof Error ? cause.message : String(cause));
+              }
+            }}
+          />
+          <DateTimeEditor
+            label="Starts"
+            value={start}
+            onChange={setStart}
+            timeZone={zone}
+            allDay={allDay}
+          />
+          <DateTimeEditor
+            label="Ends"
+            value={end}
+            onChange={setEnd}
+            timeZone={zone}
+            allDay={allDay}
+          />
+          {allDay && (
+            <Text style={[s.small, { marginBottom: 15 }]}>
+              The end date is the day after the last day of your event.
             </Text>
-          ))}
-        </Card>
-      )}
-      <ErrorNotice error={error} />
-      <View style={[s.row, { gap: 10, flexWrap: "wrap" }]}>
-        <Button primary icon={ShieldCheck} busy={busy} onPress={() => void propose()}>
-          Review {e ? "changes" : "event"}
-        </Button>
+          )}
+          <Field
+            label="Time zone"
+            value={zone}
+            onChangeText={setZone}
+            placeholder="America/Los_Angeles"
+          />
+          <Field
+            label="Location or meeting link"
+            value={location}
+            onChangeText={setLocation}
+            placeholder="Optional"
+          />
+          <Field
+            label="Attendees"
+            value={attendees}
+            onChangeText={setAttendees}
+            placeholder="Email addresses, separated by commas"
+          />
+          <Field
+            label="Notes"
+            value={description}
+            onChangeText={setDescription}
+            multiline
+            placeholder="Anything else to keep in mind?"
+          />
+        </View>
+        {!!conflicts.length && (
+          <View className="gap-1 rounded-2xl bg-warm p-4">
+            <UIText className="text-[15px] font-semibold text-foreground">
+              This time overlaps
+            </UIText>
+            {conflicts.map((c) => (
+              <UIText key={c.id} className="text-sm text-warm-foreground">
+                {c.title} · {timeLabel(c.start, c.timeZone)}–{timeLabel(c.end, c.timeZone)}
+              </UIText>
+            ))}
+          </View>
+        )}
+        {!!error && (
+          <UIText accessibilityRole="alert" className="text-sm text-destructive">
+            {error}
+          </UIText>
+        )}
+        <ActionButton
+          primary
+          busy={busy}
+          icon={<ShieldCheck size={17} color={palette.primaryForeground} />}
+          label={`Review ${e ? "changes" : "event"}`}
+          onPress={() => void propose()}
+        />
         {e && (
-          <Button icon={Trash2} disabled={busy} danger onPress={() => void propose(true)}>
-            Review deletion
-          </Button>
+          <ActionButton
+            danger
+            disabled={busy}
+            icon={<Trash2 size={16} color={palette.destructive} />}
+            label="Review deletion"
+            onPress={() => void propose(true)}
+          />
         )}
       </View>
     </Sheet>
@@ -550,6 +632,7 @@ const grantScopes: Record<ProposalInput["kind"], ("once" | "task" | "always")[]>
 function ReviewDetail({ initial }: { initial: ActionProposal }) {
   const { workspace: w, api, refresh, close, open } = useWorkspace();
   const [local, setLocal] = useState(initial);
+  const palette = usePalette();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const action =
@@ -606,148 +689,176 @@ function ReviewDetail({ initial }: { initial: ActionProposal }) {
   }
   const email = action.kind === "email.send";
   return (
-    <Sheet
-      title={pending ? "One last look" : action.title}
-      subtitle={
-        w.mode === "sample"
-          ? "This action stays in your local workspace."
-          : "Review this exact action before it changes your connected account."
-      }
-      onClose={close}
-    >
-      <View style={[s.row, { gap: 13, marginBottom: 21 }]}>
-        <View style={[s.iconBox, { backgroundColor: colors.lavender }]}>
-          <ShieldCheck size={22} color={colors.text} />
-        </View>
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text style={s.heading}>{action.title}</Text>
-          <Text style={s.small}>{action.kind.replace(".", " · ")}</Text>
-        </View>
-        <Chip tint={pending ? colors.lavender : colors.green}>
-          {action.status.replace(/_/g, " ")}
-        </Chip>
-      </View>
-      <Card style={{ gap: 13 }}>
-        <ReviewLine label="Account" value={action.account || w.profile.email} />
-        {email ? (
-          <>
-            <ReviewLine label="To" value={arrayText(d.to)} />
-            <ReviewLine label="Cc" value={arrayText(d.cc) || "None"} />
-            <ReviewLine label="Bcc" value={arrayText(d.bcc) || "None"} />
-            <ReviewLine label="Subject" value={String(d.subject || "")} />
-            <View style={s.divider} />
-            <Text selectable style={[s.text, { lineHeight: 25 }]}>
-              {String(d.body || "")}
-            </Text>
-            <View style={s.divider} />
-            <Text style={s.label}>Attachments</Text>
-            {Array.isArray(d.attachmentIds) && d.attachmentIds.length ? (
-              d.attachmentIds.map((id) => {
-                const file = w.files.find((f) => f.id === id);
-                return (
-                  <Text key={String(id)} style={s.text}>
-                    {file?.name || String(id)} · version {String(id).slice(-8)}
-                  </Text>
-                );
-              })
-            ) : (
-              <Text style={s.muted}>No attachments</Text>
-            )}
-          </>
-        ) : (
-          <>
-            <ReviewLine label="Event" value={String(d.title || "")} />
-            {action.kind !== "calendar.delete" && (
-              <>
-                <ReviewLine
-                  label="Starts"
-                  value={
-                    d.allDay
-                      ? String(d.start || "")
-                      : `${dateLabel(String(d.start || ""), { year: "numeric", month: "short", day: "numeric", timeZone: String(d.timeZone || "UTC") })} · ${timeLabel(String(d.start || ""), String(d.timeZone || "UTC"))}`
-                  }
-                />
-                <ReviewLine
-                  label="Ends"
-                  value={
-                    d.allDay
-                      ? `${String(d.end || "")} (exclusive)`
-                      : `${dateLabel(String(d.end || ""), { year: "numeric", month: "short", day: "numeric", timeZone: String(d.timeZone || "UTC") })} · ${timeLabel(String(d.end || ""), String(d.timeZone || "UTC"))}`
-                  }
-                />
-                <ReviewLine label="Time zone" value={String(d.timeZone || "")} />
-                <ReviewLine label="All day" value={d.allDay ? "Yes" : "No"} />
-                <ReviewLine label="Location" value={String(d.location || "None")} />
-                <ReviewLine label="Attendees" value={arrayText(d.attendees) || "Just you"} />
-                <ReviewLine label="Notes" value={String(d.description || "None")} />
-              </>
-            )}
-            <ReviewLine label="Calendar" value={String(d.calendarId || "primary")} />
-            <Text style={s.small}>
-              {action.kind === "calendar.delete"
-                ? "This removes the event and may notify its attendees."
-                : "Attendees may receive an invitation or update from your connected calendar."}
-            </Text>
-          </>
-        )}
-      </Card>
-      <ErrorNotice error={error || action.error} />
-      {!!action.result && (
-        <Card style={{ marginTop: 16, backgroundColor: colors.green, padding: 18 }}>
-          <Text selectable style={s.text}>
-            {resultSummary(action.result)}
-          </Text>
-        </Card>
-      )}
-      {pending ? (
-        <>
-          <Text style={[s.small, { marginVertical: 17 }]}>
-            Review expires{" "}
-            {new Date(action.expiresAt).toLocaleString(undefined, {
-              year: "numeric",
-              month: "short",
-              day: "numeric",
-              hour: "numeric",
-              minute: "2-digit",
-              timeZoneName: "short",
-            })}
-            . Your approval applies only to the details shown above.
-          </Text>
-          <View style={[s.row, { gap: 10, flexWrap: "wrap" }]}>
-            <Button primary icon={Check} busy={busy} onPress={() => void decide("approve")}>
+    <Sheet title={pending ? "One last look" : action.title} onClose={close}>
+      <View className="gap-5">
+        <View className="flex-row items-center gap-3">
+          <View className="h-11 w-11 items-center justify-center rounded-2xl bg-warm">
+            <ShieldCheck size={20} color={palette.warmForeground} />
+          </View>
+          <View className="flex-1 gap-0.5">
+            <UIText className="text-[17px] font-semibold text-foreground">{action.title}</UIText>
+            <UIText className="text-xs text-muted-foreground">
+              {action.kind.replace(".", " · ")} ·{" "}
               {w.mode === "sample"
-                ? "Approve locally"
-                : email
-                  ? "Approve & send"
-                  : "Approve change"}
-            </Button>
+                ? "stays in your local workspace"
+                : "changes your connected account"}
+            </UIText>
+          </View>
+          <View className={`rounded-full px-2.5 py-1 ${pending ? "bg-warm" : "bg-success/15"}`}>
+            <UIText
+              className={`text-xs font-medium capitalize ${pending ? "text-warm-foreground" : "text-success"}`}
+            >
+              {action.status.replace(/_/g, " ")}
+            </UIText>
+          </View>
+        </View>
+
+        <View className="gap-4 rounded-2xl border border-border bg-card p-4">
+          <ReviewLine label="Account" value={action.account || w.profile.email} />
+          {email ? (
+            <>
+              <ReviewLine label="To" value={arrayText(d.to)} />
+              {!!arrayText(d.cc) && <ReviewLine label="Cc" value={arrayText(d.cc)} />}
+              {!!arrayText(d.bcc) && <ReviewLine label="Bcc" value={arrayText(d.bcc)} />}
+              <ReviewLine label="Subject" value={String(d.subject || "")} />
+              <View className="h-px bg-border" />
+              <UIText selectable className="text-[15px] leading-6 text-foreground">
+                {String(d.body || "")}
+              </UIText>
+              <View className="h-px bg-border" />
+              <ReviewLine
+                label="Attachments"
+                value={
+                  Array.isArray(d.attachmentIds) && d.attachmentIds.length
+                    ? d.attachmentIds
+                        .map((id) => {
+                          const file = w.files.find((f) => f.id === id);
+                          return `${file?.name || String(id)} · version ${String(id).slice(-8)}`;
+                        })
+                        .join("\n")
+                    : "No attachments"
+                }
+              />
+            </>
+          ) : (
+            <>
+              <ReviewLine label="Event" value={String(d.title || "")} />
+              {action.kind !== "calendar.delete" && (
+                <>
+                  <ReviewLine
+                    label="Starts"
+                    value={
+                      d.allDay
+                        ? String(d.start || "")
+                        : `${dateLabel(String(d.start || ""), { year: "numeric", month: "short", day: "numeric", timeZone: String(d.timeZone || "UTC") })} · ${timeLabel(String(d.start || ""), String(d.timeZone || "UTC"))}`
+                    }
+                  />
+                  <ReviewLine
+                    label="Ends"
+                    value={
+                      d.allDay
+                        ? `${String(d.end || "")} (exclusive)`
+                        : `${dateLabel(String(d.end || ""), { year: "numeric", month: "short", day: "numeric", timeZone: String(d.timeZone || "UTC") })} · ${timeLabel(String(d.end || ""), String(d.timeZone || "UTC"))}`
+                    }
+                  />
+                  <ReviewLine label="Time zone" value={String(d.timeZone || "")} />
+                  <ReviewLine label="All day" value={d.allDay ? "Yes" : "No"} />
+                  <ReviewLine label="Location" value={String(d.location || "None")} />
+                  <ReviewLine label="Attendees" value={arrayText(d.attendees) || "Just you"} />
+                  <ReviewLine label="Notes" value={String(d.description || "None")} />
+                </>
+              )}
+              <ReviewLine label="Calendar" value={String(d.calendarId || "primary")} />
+              <UIText className="text-xs leading-5 text-muted-foreground">
+                {action.kind === "calendar.delete"
+                  ? "This removes the event and may notify its attendees."
+                  : "Attendees may receive an invitation or update from your connected calendar."}
+              </UIText>
+            </>
+          )}
+        </View>
+
+        {!!(error || action.error) && (
+          <UIText accessibilityRole="alert" className="text-sm text-destructive">
+            {error || action.error}
+          </UIText>
+        )}
+        {!!action.result && (
+          <View className="rounded-2xl border border-success/30 bg-success/10 p-4">
+            <UIText selectable className="text-[15px] leading-6 text-foreground">
+              {resultSummary(action.result)}
+            </UIText>
+          </View>
+        )}
+
+        {pending ? (
+          <View className="gap-3">
+            <ActionButton
+              primary
+              busy={busy}
+              icon={<Check size={18} color={palette.primaryForeground} />}
+              label={
+                w.mode === "sample"
+                  ? "Approve locally"
+                  : email
+                    ? "Approve & send"
+                    : "Approve change"
+              }
+              onPress={() => void decide("approve")}
+            />
             {taskScope && (
-              <Button small disabled={busy} onPress={() => void decide("approve", "task")}>
-                Approve for this task
-              </Button>
+              <ActionButton
+                disabled={busy}
+                label="Approve for this task"
+                onPress={() => void decide("approve", "task")}
+              />
             )}
             {alwaysScope && (
-              <Button small disabled={busy} onPress={() => void decide("approve", "always")}>
-                Always allow {action.kind === "calendar.create" ? "create" : "update"} calendar
-                events
-              </Button>
+              <ActionButton
+                disabled={busy}
+                label={`Always allow ${action.kind === "calendar.create" ? "creating" : "updating"} calendar events`}
+                onPress={() => void decide("approve", "always")}
+              />
             )}
-            {action.kind !== "calendar.delete" && (
-              <Button icon={Edit3} disabled={busy} onPress={() => void edit()}>
-                Edit details
-              </Button>
-            )}
-            <Button icon={X} disabled={busy} onPress={() => void decide("deny")}>
-              Don’t proceed
-            </Button>
+            <View className="flex-row gap-3">
+              {action.kind !== "calendar.delete" && (
+                <View className="flex-1">
+                  <ActionButton
+                    disabled={busy}
+                    icon={<Edit3 size={16} color={palette.foreground} />}
+                    label="Edit details"
+                    onPress={() => void edit()}
+                  />
+                </View>
+              )}
+              <View className="flex-1">
+                <ActionButton
+                  disabled={busy}
+                  icon={<X size={16} color={palette.destructive} />}
+                  label="Don't proceed"
+                  danger
+                  onPress={() => void decide("deny")}
+                />
+              </View>
+            </View>
+            <UIText className="text-xs leading-5 text-muted-foreground">
+              Review expires{" "}
+              {new Date(action.expiresAt).toLocaleString(undefined, {
+                year: "numeric",
+                month: "short",
+                day: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+                timeZoneName: "short",
+              })}
+              . Your approval applies only to the details shown above.
+              {email ? " Sending always asks." : ""}
+            </UIText>
           </View>
-          {email && <Text style={[s.small, { marginTop: 12 }]}>Sending always asks.</Text>}
-        </>
-      ) : (
-        <Button style={{ alignSelf: "flex-start", marginTop: 19 }} onPress={close}>
-          Done
-        </Button>
-      )}
+        ) : (
+          <ActionButton label="Done" onPress={close} />
+        )}
+      </View>
     </Sheet>
   );
 }
@@ -756,16 +867,57 @@ function arrayText(value: unknown) {
 }
 function ReviewLine({ label, value }: { label: string; value: string }) {
   return (
-    <View style={{ gap: 4 }}>
-      <Text style={s.label}>{label}</Text>
-      <Text selectable style={s.text}>
+    <View className="gap-1">
+      <UIText className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        {label}
+      </UIText>
+      <UIText selectable className="text-[15px] leading-6 text-foreground">
         {value}
-      </Text>
+      </UIText>
     </View>
+  );
+}
+function ActionButton({
+  label,
+  onPress,
+  icon,
+  primary,
+  danger,
+  busy,
+  disabled,
+}: {
+  label: string;
+  onPress: () => void;
+  icon?: ReactNode;
+  primary?: boolean;
+  danger?: boolean;
+  busy?: boolean;
+  disabled?: boolean;
+}) {
+  const palette = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={busy || disabled}
+      onPress={onPress}
+      className={`flex-row items-center justify-center gap-2 rounded-xl py-3.5 ${
+        primary ? "bg-primary" : danger ? "bg-destructive/10" : "bg-muted"
+      } ${busy || disabled ? "opacity-50" : "active:opacity-80"}`}
+    >
+      {busy ? <ActivityIndicator size="small" color={palette.primaryForeground} /> : icon}
+      <UIText
+        className={`text-[15px] font-semibold ${
+          primary ? "text-primary-foreground" : danger ? "text-destructive" : "text-foreground"
+        }`}
+      >
+        {label}
+      </UIText>
+    </Pressable>
   );
 }
 function FileDetail({ file: f }: { file: Artifact }) {
   const { api, refresh, open, close } = useWorkspace();
+  const palette = usePalette();
   const [values, setValues] = useState<Record<string, string | boolean>>(() =>
     Object.fromEntries(
       (f.fields || [])
@@ -810,67 +962,88 @@ function FileDetail({ file: f }: { file: Artifact }) {
       setError(e instanceof Error ? e.message : String(e));
     }
   }
+  const label = (name: string) => name.replace(/_/g, " ").replace(/^./, (x) => x.toUpperCase());
   return (
-    <Sheet
-      title={f.name}
-      subtitle={`${f.pageCount} pages · ${Math.max(1, Math.round(f.size / 1024))} KB · ${f.source}`}
-      onClose={close}
-      wide
-    >
-      <PdfReader url={url} token={api.token} pageCount={f.pageCount} />
-      <View style={[s.row, { gap: 10, marginVertical: 18, flexWrap: "wrap" }]}>
-        <Button icon={Download} onPress={() => void share()}>
-          {Platform.OS === "web" ? "Open / download" : "Save or share"}
-        </Button>
-        <Button
-          icon={Send}
-          onPress={() => open({ type: "email", draft: { attachmentIds: [f.id] } })}
-        >
-          Attach to email
-        </Button>
+    <Sheet title={f.name} onClose={close} wide>
+      <View className="gap-4">
+        <UIText className="text-xs text-muted-foreground">
+          {f.pageCount} pages · {Math.max(1, Math.round(f.size / 1024))} KB · {f.source} · added{" "}
+          {dateLabel(f.createdAt)}
+          {f.parentId ? " · filled copy" : ""}
+        </UIText>
+        <View className="overflow-hidden rounded-2xl border border-border bg-card">
+          <PdfReader url={url} token={api.token} pageCount={f.pageCount} />
+        </View>
+        <View className="flex-row gap-3">
+          <View className="flex-1">
+            <ActionButton
+              icon={<Download size={16} color={palette.foreground} />}
+              label={Platform.OS === "web" ? "Open / download" : "Save or share"}
+              onPress={() => void share()}
+            />
+          </View>
+          <View className="flex-1">
+            <ActionButton
+              icon={<Send size={16} color={palette.foreground} />}
+              label="Attach to email"
+              onPress={() => open({ type: "email", draft: { attachmentIds: [f.id] } })}
+            />
+          </View>
+        </View>
+        {f.fields && f.fields.length > 0 && (
+          <View className="gap-3 rounded-2xl border border-border bg-card p-4">
+            <UIText className="text-[15px] font-semibold text-foreground">Fill this form</UIText>
+            <UIText className="text-sm leading-5 text-muted-foreground">
+              Add your details below. Saving creates a new copy and keeps the original intact.
+            </UIText>
+            {f.fields.map((field) =>
+              field.type === "unsupported" ? (
+                <UIText key={field.name} className="text-sm text-muted-foreground">
+                  {field.name} · this field type is not supported
+                </UIText>
+              ) : field.type === "checkbox" ? (
+                <CheckRow
+                  key={field.name}
+                  checked={!!values[field.name]}
+                  label={label(field.name)}
+                  onPress={() => setValues({ ...values, [field.name]: !values[field.name] })}
+                />
+              ) : (
+                <View key={field.name} className="gap-1.5">
+                  <UIText className="text-sm font-medium text-foreground">
+                    {label(field.name)}
+                  </UIText>
+                  <TextInput
+                    accessibilityLabel={label(field.name)}
+                    value={String(values[field.name] || "")}
+                    onChangeText={(value) => setValues({ ...values, [field.name]: value })}
+                    placeholderTextColor={palette.mutedForeground}
+                    className="h-12 rounded-xl border border-input bg-background px-3.5 text-[15px] text-foreground"
+                  />
+                </View>
+              ),
+            )}
+            <ActionButton
+              primary
+              busy={busy}
+              icon={<Save size={16} color={palette.primaryForeground} />}
+              label="Save filled copy"
+              onPress={() => void fill()}
+            />
+          </View>
+        )}
+        {!!error && (
+          <UIText accessibilityRole="alert" className="text-sm text-destructive">
+            {error}
+          </UIText>
+        )}
       </View>
-      {f.fields && f.fields.length > 0 && (
-        <Card>
-          <SectionHeading title="Fill this form" />
-          <Text style={[s.muted, { marginBottom: 18 }]}>
-            Add your details below. Saving creates a new copy and keeps the original intact.
-          </Text>
-          {f.fields.map((field) =>
-            field.type === "unsupported" ? (
-              <Text key={field.name} style={s.muted}>
-                {field.name} · this field type is not supported
-              </Text>
-            ) : field.type === "checkbox" ? (
-              <CheckRow
-                key={field.name}
-                checked={!!values[field.name]}
-                label={field.name.replace(/_/g, " ").replace(/^./, (s) => s.toUpperCase())}
-                onPress={() => setValues({ ...values, [field.name]: !values[field.name] })}
-              />
-            ) : (
-              <Field
-                key={field.name}
-                label={field.name.replace(/_/g, " ").replace(/^./, (s) => s.toUpperCase())}
-                value={String(values[field.name] || "")}
-                onChangeText={(value) => setValues({ ...values, [field.name]: value })}
-              />
-            ),
-          )}
-          <Button primary icon={Save} busy={busy} onPress={() => void fill()}>
-            Save filled copy
-          </Button>
-        </Card>
-      )}
-      <ErrorNotice error={error} />
-      <Text style={[s.small, { marginTop: 15 }]}>
-        Added {dateLabel(f.createdAt)}
-        {f.parentId ? " · filled copy" : ""}
-      </Text>
     </Sheet>
   );
 }
 function BrowserDetail({ initial }: { initial: BrowserSession }) {
   const { workspace: w, api, refresh, close, notify } = useWorkspace();
+  const palette = usePalette();
   const [local, setLocal] = useState(initial);
   const [url, setUrl] = useState(initial.url);
   const [busy, setBusy] = useState(false);
@@ -947,83 +1120,131 @@ function BrowserDetail({ initial }: { initial: BrowserSession }) {
     }
   }
   return (
-    <Sheet
-      title={browserSite(browser.url)}
-      subtitle={`${browser.status} · updated ${timeLabel(browser.updatedAt)}`}
-      onClose={close}
-      wide
-    >
-      <View style={[s.row, { gap: 10, marginBottom: 16 }]}>
-        <View style={{ flex: 1 }}>
-          <Field
-            label="Website address"
-            value={url}
-            onChangeText={setUrl}
-            autoCapitalize="none"
-            keyboardType="url"
-            onSubmitEditing={() => void mutate()}
-          />
+    <Sheet title={browserSite(browser.url)} onClose={close} wide>
+      <View className="gap-4">
+        <View className="flex-row items-center gap-2">
+          <View className="h-12 flex-1 flex-row items-center gap-2 rounded-xl border border-border bg-card px-3.5">
+            <Globe2 size={16} color={palette.mutedForeground} />
+            <TextInput
+              accessibilityLabel="Website address"
+              value={url}
+              onChangeText={setUrl}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              returnKeyType="go"
+              onSubmitEditing={() => void mutate()}
+              placeholderTextColor={palette.mutedForeground}
+              className="flex-1 text-[15px] text-foreground"
+            />
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy || loading || !url.trim()}
+            onPress={() => void mutate()}
+            className={`h-12 items-center justify-center rounded-xl bg-primary px-4 ${busy || loading || !url.trim() ? "opacity-50" : "active:opacity-80"}`}
+          >
+            {busy ? (
+              <ActivityIndicator size="small" color={palette.primaryForeground} />
+            ) : (
+              <UIText className="text-sm font-semibold text-primary-foreground">
+                {browser.status === "closed"
+                  ? "Reopen"
+                  : browser.status === "error"
+                    ? "Reconnect"
+                    : "Go"}
+              </UIText>
+            )}
+          </Pressable>
         </View>
-        <Button primary busy={busy} disabled={loading || !url.trim()} onPress={() => void mutate()}>
-          {browser.status === "closed" ? "Reopen" : browser.status === "error" ? "Reconnect" : "Go"}
-        </Button>
-      </View>
-      <ErrorNotice error={error} />
-      {loading ? (
-        <View style={[s.row, { gap: 10, paddingVertical: 24 }]}>
-          {error ? (
-            <Button onPress={() => setRetry(retry + 1)}>Retry connection</Button>
+        <UIText className="-mt-2 text-xs capitalize text-muted-foreground">
+          {browser.status} · updated {timeLabel(browser.updatedAt)}
+        </UIText>
+        {!!error && (
+          <UIText accessibilityRole="alert" className="text-sm text-destructive">
+            {error}
+          </UIText>
+        )}
+        <View className="overflow-hidden rounded-2xl border border-border bg-card">
+          {loading ? (
+            <View className="items-center gap-3 p-10">
+              {error ? (
+                <ActionButton label="Retry connection" onPress={() => setRetry(retry + 1)} />
+              ) : (
+                <>
+                  <ActivityIndicator color={palette.primary} />
+                  <UIText className="text-sm text-muted-foreground">
+                    Connecting to your browser…
+                  </UIText>
+                </>
+              )}
+            </View>
+          ) : browser.status === "active" && browser.consoleUrl ? (
+            <BrowserConsole url={api.url(browser.consoleUrl)} />
+          ) : browser.status === "active" && browser.previewUrl ? (
+            <Image
+              source={{ uri: api.url(browser.previewUrl) }}
+              className="bg-muted"
+              style={{ width: "100%", height: 450 }}
+              resizeMode="contain"
+            />
           ) : (
-            <>
-              <ActivityIndicator color={colors.blueDark} />
-              <Text style={s.muted}>Connecting to your browser…</Text>
-            </>
+            <View className="p-4">
+              <Empty
+                icon={Globe2}
+                title={
+                  browser.status === "closed"
+                    ? "This session is closed"
+                    : "Preview is not available"
+                }
+                detail={
+                  browser.status === "closed"
+                    ? "Your logins and downloads are saved. Reopen to continue where you left off."
+                    : "Reconnect to continue with your saved browser profile."
+                }
+              />
+            </View>
           )}
         </View>
-      ) : browser.status === "active" && browser.consoleUrl ? (
-        <BrowserConsole url={api.url(browser.consoleUrl)} />
-      ) : browser.status === "active" && browser.previewUrl ? (
-        <Image
-          source={{ uri: api.url(browser.previewUrl) }}
-          style={{ width: "100%", height: 450, backgroundColor: colors.canvas }}
-          resizeMode="contain"
-        />
-      ) : (
-        <Empty
-          icon={Globe2}
-          title={
-            browser.status === "closed" ? "This session is closed" : "Preview is not available"
-          }
-          detail={
-            browser.status === "closed"
-              ? "Your profile and downloads are saved. Reopen to continue where you left off."
-              : "Reconnect to continue with your saved browser profile."
-          }
-        />
-      )}
-      <View style={[s.row, { gap: 10, marginTop: 18, flexWrap: "wrap" }]}>
-        {!loading && browser.status === "active" && browser.consoleUrl && (
-          <Button
-            icon={ExternalLink}
-            onPress={() => void Linking.openURL(api.url(browser.consoleUrl || ""))}
-          >
-            Open browser in a window
-          </Button>
-        )}
         {!loading && (
-          <Button icon={RotateCw} disabled={busy} onPress={() => setRetry(retry + 1)}>
-            Refresh connection
-          </Button>
-        )}
-        {!loading && browser.status !== "closed" && (
-          <Button icon={Download} busy={busy} onPress={() => void importDownloads()}>
-            Import PDF downloads
-          </Button>
-        )}
-        {!loading && browser.status !== "closed" && (
-          <Button icon={X} danger busy={busy} onPress={() => void mutate(true)}>
-            Close session
-          </Button>
+          <View className="gap-3">
+            {browser.status === "active" && browser.consoleUrl && (
+              <ActionButton
+                icon={<ExternalLink size={16} color={palette.foreground} />}
+                label="Open browser in a window"
+                onPress={() => void Linking.openURL(api.url(browser.consoleUrl || ""))}
+              />
+            )}
+            <View className="flex-row gap-3">
+              <View className="flex-1">
+                <ActionButton
+                  disabled={busy}
+                  icon={<RotateCw size={16} color={palette.foreground} />}
+                  label="Refresh"
+                  onPress={() => setRetry(retry + 1)}
+                />
+              </View>
+              {browser.status !== "closed" && (
+                <View className="flex-1">
+                  <ActionButton
+                    busy={busy}
+                    icon={<Download size={16} color={palette.foreground} />}
+                    label="Import PDFs"
+                    onPress={() => void importDownloads()}
+                  />
+                </View>
+              )}
+            </View>
+            {browser.status !== "closed" && (
+              <ActionButton
+                danger
+                busy={busy}
+                icon={<X size={16} color={palette.destructive} />}
+                label="Close session"
+                onPress={() => void mutate(true)}
+              />
+            )}
+          </View>
         )}
       </View>
     </Sheet>

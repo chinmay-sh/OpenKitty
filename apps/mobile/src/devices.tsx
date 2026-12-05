@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
-import { Button, Chip, colors, ErrorNotice, relativeDate, s } from "./ui";
+import { View } from "react-native";
+import { Button, ButtonSpinner, ButtonText } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import { Text } from "@/components/ui/text";
+import { VStack } from "@/components/ui/vstack";
+import { relativeDate } from "./ui";
 import { useWorkspace } from "./workspace";
 
 interface DeviceSession {
@@ -44,52 +48,59 @@ export function DevicesSection() {
     }
   }
   return (
-    <View style={{ gap: 4 }}>
-      <Text style={s.heading}>Signed-in devices</Text>
-      <Text style={s.small}>Devices stay signed in for 30 days after their last use.</Text>
-      <ErrorNotice error={error} />
-      {!devices ? (
-        <ActivityIndicator style={{ paddingVertical: 12 }} color={colors.muted} />
-      ) : (
-        devices.map((device) => (
-          <View
-            key={device.id}
-            style={[
-              s.between,
-              {
-                gap: 15,
-                paddingVertical: 14,
-                borderBottomWidth: 1,
-                borderBottomColor: colors.line,
-              },
-            ]}
-          >
-            <View style={{ flex: 1, gap: 3 }}>
-              <View style={[s.row, { gap: 7 }]}>
-                <Text style={[s.text, { flexShrink: 1 }]} numberOfLines={1}>
-                  {device.deviceName}
-                </Text>
-                {device.current && <Chip>This device</Chip>}
-              </View>
-              <Text style={s.small}>
-                {device.lastSeenAt
-                  ? `Last active ${relativeDate(new Date(device.lastSeenAt).toISOString())}`
-                  : "Never active"}
-              </Text>
-            </View>
-            {!device.current && (
-              <Button
-                small
-                danger
-                busy={busyId === device.id}
-                onPress={() => void revoke(device.id)}
-              >
-                Sign out
-              </Button>
-            )}
-          </View>
-        ))
+    <VStack className="gap-4">
+      <Text className="text-sm leading-5 text-muted-foreground">
+        Devices stay signed in for 30 days after their last use.
+      </Text>
+      {!!error && (
+        <Text accessibilityRole="alert" className="text-sm text-destructive">
+          {error}
+        </Text>
       )}
-    </View>
+      {!devices ? (
+        <Spinner className="py-3 text-muted-foreground" />
+      ) : devices.length > 0 ? (
+        <View className="overflow-hidden rounded-2xl border border-border bg-card">
+          {devices.map((device, index) => (
+            <View key={device.id}>
+              <View className="flex-row items-center gap-3 px-3.5 py-3">
+                <View className="flex-1 gap-1">
+                  <View className="flex-row items-center gap-2">
+                    <Text
+                      numberOfLines={1}
+                      className="shrink text-[16px] font-medium text-foreground"
+                    >
+                      {device.deviceName}
+                    </Text>
+                    {device.current && (
+                      <View className="rounded-full bg-accent px-2 py-0.5">
+                        <Text className="text-xs text-primary">This device</Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text className="text-[13px] text-muted-foreground">
+                    {device.lastSeenAt
+                      ? `Last active ${relativeDate(new Date(device.lastSeenAt).toISOString())}`
+                      : "Never active"}
+                  </Text>
+                </View>
+                {!device.current && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onPress={() => void revoke(device.id)}
+                    isDisabled={busyId === device.id}
+                  >
+                    {busyId === device.id && <ButtonSpinner className="text-destructive" />}
+                    <ButtonText className="text-destructive">Sign out</ButtonText>
+                  </Button>
+                )}
+              </View>
+              {index < devices.length - 1 && <View className="h-px bg-border" />}
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </VStack>
   );
 }

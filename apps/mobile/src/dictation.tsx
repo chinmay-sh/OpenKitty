@@ -6,8 +6,8 @@ import {
   useAudioRecorder,
 } from "expo-audio";
 import { useEffect, useRef, useState } from "react";
+import { recordingMime, recordingToBase64 } from "./lib/recording";
 import { isMeaningfulTranscript } from "./speech-text";
-import { recordingMime, recordingToBase64 } from "./voice";
 import { useWorkspace } from "./workspace";
 
 const RECORDING_OPTIONS: RecordingOptions = RecordingPresets.HIGH_QUALITY;

@@ -3,12 +3,30 @@
   "compilerOptions": {
     "strict": true,
     "noEmit": true,
-    "moduleSuffixes": [".native", ""],
-    "lib": ["ES2022", "DOM"],
+    "moduleSuffixes": [
+      ".native",
+      ""
+    ],
+    "lib": [
+      "ES2022",
+      "DOM"
+    ],
+    "types": [
+      "node"
+    ],
     "paths": {
-      "@openfuse/domain": ["../../packages/domain/src/index.ts"]
+      "@/*": [
+        "./*"
+      ],
+      "@openfuse/domain": [
+        "../../packages/domain/src/index.ts"
+      ]
     },
     "allowImportingTsExtensions": true
   },
-  "include": ["**/*.ts", "**/*.tsx"]
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    "nativewind-env.d.ts"
+  ]
 }

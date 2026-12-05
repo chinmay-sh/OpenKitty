@@ -8,6 +8,23 @@ import {
 import type { Store } from "./db.ts";
 import { AppError } from "./errors.ts";
 
+// Approval scopes adapted from replit/amuse (Apache-2.0): agent/sentinel.ts GRANT_OPTIONS.
+export type GrantScope = "once" | "task" | "always";
+export interface ActionGrant {
+  id: string;
+  kind: ProposalInput["kind"];
+  scope: Exclude<GrantScope, "once">;
+  taskId?: string;
+  createdAt: string;
+}
+/** Sending always asks; calendar writes can be trusted for a task, and creates/updates for good. */
+export const grantOptions: Record<ProposalInput["kind"], GrantScope[]> = {
+  "email.send": ["once"],
+  "calendar.create": ["once", "task", "always"],
+  "calendar.update": ["once", "task", "always"],
+  "calendar.delete": ["once", "task"],
+};
+
 interface Options {
   execute: (
     owner: string,
@@ -97,16 +114,32 @@ export class ActionService {
       return existing;
     }
     await this.record(owner, saved, "Ready for your review");
+    if (saved.status === "awaiting_review" && (await this.matchingGrant(owner, saved)))
+      return this.decide(owner, saved.id, saved.hash, "approve");
     return saved;
+  }
+  private async matchingGrant(owner: string, proposal: ActionProposal) {
+    const grants = await this.db.list<ActionGrant>(owner, "grants");
+    return grants.find(
+      (grant) =>
+        grant.kind === proposal.kind &&
+        grantOptions[proposal.kind].includes(grant.scope) &&
+        (grant.scope === "always" || (proposal.taskId && grant.taskId === proposal.taskId)),
+    );
   }
   async decide(
     owner: string,
     id: string,
     hash: string,
     decision: "approve" | "deny",
+    grant: GrantScope = "once",
   ): Promise<ActionProposal> {
     const proposal = await this.db.get<ActionProposal>(owner, "actions", id);
     if (!proposal) throw new AppError("Action not found", 404);
+    if (decision === "approve" && !grantOptions[proposal.kind].includes(grant))
+      throw new AppError(`This action can only be approved once at a time`, 422);
+    if (decision === "approve" && grant === "task" && !proposal.taskId)
+      throw new AppError("Only actions that belong to a task can be approved for the task", 422);
     if (proposal.hash !== hash)
       throw new AppError("This proposal changed. Open its latest review before deciding.", 409);
     if (proposal.status !== "awaiting_review") return proposal;
@@ -164,6 +197,14 @@ export class ActionService {
       decision === "deny" ? "Declined; no changes made" : "Approved; execution started",
     );
     if (decision === "deny") return claimed;
+    if (grant !== "once")
+      await this.db.put<ActionGrant>(owner, "grants", {
+        id: randomUUID(),
+        kind: claimed.kind,
+        scope: grant,
+        ...(grant === "task" ? { taskId: claimed.taskId } : {}),
+        createdAt: new Date(this.now()).toISOString(),
+      });
     if (claimed.taskId) {
       const task = await this.db.get<{ status: string }>(owner, "tasks", claimed.taskId);
       if (!task || !["running", "waiting_approval"].includes(task.status)) {

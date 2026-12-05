@@ -322,3 +322,41 @@ test("a task cancelled between claim and execution never reaches the provider", 
   const saved = await db.get<ActionProposal>("cancel-race", "actions", proposal.id);
   assert.equal(saved?.status, "awaiting_review");
 });
+
+test("approval scopes: sends always ask, calendar writes can be trusted per task or always", async () => {
+  const owner = "grants-owner";
+  let executed = 0;
+  const service = new ActionService(db, {
+    execute: async () => {
+      executed++;
+      return "done";
+    },
+    connected: async () => true,
+  });
+  const event = (title: string) => ({
+    kind: "calendar.create" as const,
+    data: { title, start: "2026-10-23", end: "2026-10-24", allDay: true },
+  });
+
+  const sent = await service.propose(owner, email);
+  await assert.rejects(service.decide(owner, sent.id, sent.hash, "approve", "always"), /once/);
+  assert.equal(executed, 0);
+
+  await db.put(owner, "tasks", { id: "task-a", status: "running" });
+  const first = await service.propose(owner, event("One"), undefined, "task-a");
+  assert.equal(first.status, "awaiting_review");
+  assert.equal(
+    (await service.decide(owner, first.id, first.hash, "approve", "task")).status,
+    "succeeded",
+  );
+  const second = await service.propose(owner, event("Two"), undefined, "task-a");
+  assert.equal(second.status, "succeeded", "the task grant approves the next calendar write");
+  await db.put(owner, "tasks", { id: "task-b", status: "running" });
+  const other = await service.propose(owner, event("Three"), undefined, "task-b");
+  assert.equal(other.status, "awaiting_review", "a task grant does not cover another task");
+
+  await service.decide(owner, other.id, other.hash, "approve", "always");
+  assert.equal((await service.propose(owner, event("Four"))).status, "succeeded");
+  assert.equal((await service.propose(owner, email)).status, "awaiting_review", "sends still ask");
+  assert.equal(executed, 4);
+});

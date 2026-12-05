@@ -45,7 +45,7 @@ test("the daily cap blocks model runs and pauses background tasks", async () => 
       store,
       async (_owner, task) => {
         ran.push(task.id);
-        return { status: "completed" };
+        return {};
       },
       { paused: (owner) => usage.exceeded(owner) },
     );

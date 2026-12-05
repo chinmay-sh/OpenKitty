@@ -11,7 +11,7 @@ import {
   emailDraftSchema,
   proposalSchema,
 } from "../../../packages/domain/src/index.ts";
-import { ActionService } from "./actions.ts";
+import { ActionService, grantOptions } from "./actions.ts";
 import { agentConfigured, makeRuntime } from "./agent.ts";
 import { createAuth } from "./auth.ts";
 import { BrowserService } from "./browser.ts";
@@ -214,11 +214,23 @@ export async function createApp(
   });
   app.post("/api/actions/:id/decide", async (c) => {
     const body = z
-      .object({ hash: z.string(), decision: z.enum(["approve", "deny"]) })
+      .object({
+        hash: z.string(),
+        decision: z.enum(["approve", "deny"]),
+        grant: z.enum(["once", "task", "always"]).default("once"),
+      })
       .parse(await c.req.json());
     return c.json(
-      await actions.decide(c.get("owner"), c.req.param("id"), body.hash, body.decision),
+      await actions.decide(c.get("owner"), c.req.param("id"), body.hash, body.decision, body.grant),
     );
+  });
+  app.get("/api/grants", async (c) =>
+    c.json({ grants: await db.list(c.get("owner"), "grants"), options: grantOptions }),
+  );
+  app.delete("/api/grants/:id", async (c) => {
+    if (!(await db.take(c.get("owner"), "grants", c.req.param("id"))))
+      throw new AppError("Permission not found", 404);
+    return c.json({ ok: true });
   });
   app.get("/api/drafts", async (c) => c.json(await db.list(c.get("owner"), "drafts")));
   app.post("/api/drafts", async (c) => {

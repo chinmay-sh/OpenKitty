@@ -22,7 +22,11 @@
       "expo-document-picker",
       "@config-plugins/react-native-blob-util",
       "@config-plugins/react-native-pdf",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-audio",
+        { "microphonePermission": "OpenKitty uses the microphone for voice conversations." }
+      ]
     ]
   }
 }

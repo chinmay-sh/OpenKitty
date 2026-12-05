@@ -7,7 +7,7 @@ import {
   useRenderTool,
   useRenderToolCall,
 } from "@copilotkit/react-native/headless";
-import { ArrowDown, ArrowUp, FileText, RotateCcw, Square, X } from "lucide-react-native";
+import { ArrowDown, ArrowUp, FileText, Mic, RotateCcw, Square, X } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   Keyboard,
@@ -43,6 +43,7 @@ import { SearchToolCard } from "./search-tool-card";
 import { FileThreadCard, TaskThreadCard } from "./thread-artifacts";
 import { type Selection, useFuseThread } from "./threads";
 import { Button, Card, CheckRow, colors, ErrorNotice, s } from "./ui";
+import { VoiceMode } from "./voice";
 import { useWorkspace } from "./workspace";
 
 const displayParameters = z.record(z.string(), z.unknown());
@@ -232,6 +233,7 @@ export function ChatScreen({
   const [syncing, setSyncing] = useState(false);
   const [picking, setPicking] = useState(false);
   const [attachments, setAttachments] = useState<string[]>([]);
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const list = useRef<ScrollView>(null);
   const [queue] = useState(() => new ConversationQueue());
   const choiceCompletions = useRef(
@@ -454,9 +456,9 @@ export function ChatScreen({
       setError(`Could not stop response: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
-  function send() {
-    const text = draft.trim();
-    if (!text || !isReady || !loaded) return;
+  /** Shared by the composer's send button and voice mode; returns whether the text was queued. */
+  function sendText(text: string) {
+    if (!text || !isReady || !loaded) return false;
     // A new submission can continue after Stop; held follow-ups still need explicit resume.
     if (!busy && !agent.isRunning && !saveError && !queue.getSnapshot().pending.length)
       queue.resume();
@@ -468,12 +470,19 @@ export function ChatScreen({
           ? `\n\nAttached documents: ${files.map((f) => `${f.name} (artifact ID: ${f.id})`).join(", ")}`
           : ""),
     );
+    return true;
+  }
+  function send() {
+    if (!sendText(draft.trim())) return;
     setDraft("");
     setInputHeight(44);
     setAttachments([]);
     setPicking(false);
   }
   const messages = agent.messages || [];
+  // Voice mode reads the assistant's latest textual reply out loud.
+  const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
+  const lastReply = typeof lastAssistant?.content === "string" ? lastAssistant.content : null;
   const latestPanelId = latestJevPanelId(messages, threadId);
   const latestUserIndex = messages.reduce(
     (last, message, index) => (message.role === "user" ? index : last),
@@ -973,6 +982,23 @@ export function ChatScreen({
                   : undefined
               }
             />
+            {!draft.trim() && !replying && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Start voice mode"
+                onPress={() => setVoiceOpen(true)}
+                style={({ pressed }) => ({
+                  width: 44,
+                  height: 44,
+                  borderRadius: 24,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: pressed ? colors.sky : "transparent",
+                })}
+              >
+                <Mic size={23} strokeWidth={1.8} color={colors.blueDark} />
+              </Pressable>
+            )}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={replying ? "Stop reply" : "Send message"}
@@ -1001,6 +1027,14 @@ export function ChatScreen({
           </View>
         </View>
       </KeyboardAvoidingView>
+      {voiceOpen && (
+        <VoiceMode
+          onClose={() => setVoiceOpen(false)}
+          onUtterance={sendText}
+          lastReply={lastReply}
+          replying={replying}
+        />
+      )}
     </View>
   );
 }

@@ -100,7 +100,15 @@ The terminal runs bounded commands and displays their saved results. It is not a
 
 The workspace is a Docker container running as a nonroot user, with a read-only root filesystem, limited temporary storage and resources, dropped capabilities, and no added privileges. It receives no host directory mounts, Docker socket, model keys, Google tokens, or API access key. A named volume provides persistent `/workspace` storage.
 
-Terminal networking is disabled. The existing browser worker handles public web access through its own destination checks; see its [network boundary](../apps/worker/README.md#network-boundary). Browser profiles and workspace files have separate storage and lifecycle controls.
+Terminal networking is set by `COMPUTER_INTERNET`:
+
+| Value | Network | What works | Protection |
+| --- | --- | --- | --- |
+| `allowlist` (compose default) | An internal Docker network (`openkitty-computer`) whose only way out is the `computer-proxy` service | `git clone` from GitHub, `pip install`, `npm install`; other sites get `403 Forbidden` | A page that tricks the agent can't send files to an arbitrary server. The proxy reuses the browser worker's checks (public addresses only, each connection pinned to the IP it checked) and adds a host allowlist: `github.com`, `githubusercontent.com`, `pypi.org`, `pythonhosted.org`, `registry.npmjs.org` and their subdomains, plus `COMPUTER_ALLOWED_HOSTS`. |
+| `full` | Docker's default bridge | Everything | None: the agent could be tricked into uploading data. It is told not to, but that is an instruction, not a boundary. |
+| `off` (default outside compose) | `--network none` | Only what the image ships (reportlab, pypdf, python-docx, pandas…) | Nothing leaves the computer. |
+
+Changing the value replaces the computer container on its next start (`/workspace` is a volume and is kept). Until then the server refuses to run commands in a computer whose network no longer matches. `pip install` goes to `/workspace/.local` and persists. The browser worker handles web browsing separately; see its [network boundary](../apps/worker/README.md#network-boundary). Browser profiles and workspace files have separate storage and lifecycle controls.
 
 The E2B desktop provider differs from Docker in these ways:
 

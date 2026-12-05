@@ -17,8 +17,9 @@ export interface ComputerSnapshot {
   provider: "docker" | "e2b-desktop";
   status: "unconfigured" | "stopped" | "running" | "error";
   workspacePath: "/workspace";
-  /** Docker runs with networking off; the E2B desktop needs internet for its GUI browser. */
-  network: "disabled" | "enabled";
+  /** Docker runs with networking off, through the allowlist proxy, or with full internet
+   * (COMPUTER_INTERNET); the E2B desktop needs internet for its GUI browser. */
+  network: "disabled" | "allowlist" | "enabled";
   message?: string;
   commands: ComputerCommand[];
 }

@@ -10,18 +10,31 @@ import {
 import { connect, type Socket } from "node:net";
 import { validatePublicUrl } from "./network.ts";
 
+export interface EgressOptions {
+  host?: string;
+  port?: number;
+  /** When set, only hostnames it accepts are reachable (still public addresses only). */
+  allow?: (hostname: string) => boolean;
+}
+
 /** All upstream sockets connect to a validated IP, never a second DNS lookup. */
 export async function startEgressProxy(
   sendHttpRequest: (
     options: RequestOptions,
     onResponse: (response: IncomingMessage) => void,
   ) => ClientRequest = request,
+  options: EgressOptions = {},
 ) {
+  const permitted = (url: URL) => {
+    if (options.allow && !options.allow(url.hostname.toLowerCase()))
+      throw new Error("Host not allowed");
+  };
   const sockets = new Set<Socket>();
   const server = createServer(async (incoming, response) => {
     try {
       const target = await validatePublicUrl(incoming.url ?? "");
       if (target.url.protocol !== "http:") throw new Error("HTTP proxy requires HTTP URL");
+      permitted(target.url);
       const headers: OutgoingHttpHeaders = { ...incoming.headers, host: target.url.host };
       delete headers["proxy-authorization"];
       delete headers["proxy-connection"];
@@ -62,6 +75,7 @@ export async function startEgressProxy(
       if (!/^(?:\[[0-9a-f:]+\]|[a-z0-9.-]+):443$/i.test(authority))
         throw new Error("Invalid tunnel");
       const target = await validatePublicUrl(`https://${authority}`);
+      permitted(target.url);
       if (client.destroyed) return;
       const upstream = connect({ host: target.address, port: 443, family: target.family });
       sockets.add(upstream);
@@ -86,7 +100,7 @@ export async function startEgressProxy(
     sockets.add(socket);
     socket.on("close", () => sockets.delete(socket));
   });
-  server.listen(0, "127.0.0.1");
+  server.listen(options.port ?? 0, options.host ?? "127.0.0.1");
   await once(server, "listening");
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("Proxy unavailable");

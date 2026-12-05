@@ -260,8 +260,12 @@ export function LinuxWorkspace({
                 </Button>
                 <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 18 }}>
                   {snapshot.network === "enabled"
-                    ? "Runs on your computer with internet access. Start GUI apps with >/dev/null 2>&1 & to open them on the Desktop tab."
-                    : "Runs on your computer. Network access is off. Use Browser for the web."}
+                    ? snapshot.provider === "e2b-desktop"
+                      ? "Runs on your computer with internet access. Start GUI apps with >/dev/null 2>&1 & to open them on the Desktop tab."
+                      : "Runs on your computer with full internet access."
+                    : snapshot.network === "allowlist"
+                      ? "Runs on your computer. Internet is limited to GitHub, PyPI, npm and hosts you allowed."
+                      : "Runs on your computer. Network access is off. Use Browser for the web."}
                 </Text>
               </View>
             ) : (

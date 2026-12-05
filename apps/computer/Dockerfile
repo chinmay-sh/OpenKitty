@@ -14,7 +14,8 @@ RUN chmod 0555 /opt/openfuse/files.py
 # Legacy path, kept so existing installs keep working.
 RUN ln -s /opt/openfuse /opt/openmuse
 
-ENV HOME=/workspace LANG=C.UTF-8
+# pip installs (allowed when the computer has internet) go to /workspace/.local and persist.
+ENV HOME=/workspace LANG=C.UTF-8 PIP_USER=1 PIP_BREAK_SYSTEM_PACKAGES=1 PATH=/workspace/.local/bin:$PATH
 WORKDIR /workspace
 USER 1000:1000
 VOLUME ["/workspace"]

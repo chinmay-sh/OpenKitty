@@ -55,6 +55,8 @@ export interface Config {
   webSearchEnabled?: boolean;
   computerEnabled?: boolean;
   computerImage?: string;
+  /** Docker computer networking: none, only the allowlist proxy, or the full internet. */
+  computerInternet?: "off" | "allowlist" | "full";
   /** Set at startup for an install whose computers were named before the rename. */
   computerLegacyNames?: boolean;
   computerDeploymentId?: string;
@@ -134,6 +136,9 @@ export function readConfig(): Config {
   const computerProvider = process.env.COMPUTER_PROVIDER?.trim() || "docker";
   if (computerProvider !== "docker" && computerProvider !== "e2b-desktop")
     throw new Error("COMPUTER_PROVIDER must be docker or e2b-desktop");
+  const computerInternet = process.env.COMPUTER_INTERNET?.trim() || "off";
+  if (computerInternet !== "off" && computerInternet !== "allowlist" && computerInternet !== "full")
+    throw new Error("COMPUTER_INTERNET must be off, allowlist or full");
   const e2bApiKey = process.env.E2B_API_KEY?.trim();
   if (process.env.COMPUTER_ENABLED === "true" && computerProvider === "e2b-desktop") {
     if (!e2bApiKey)
@@ -172,6 +177,7 @@ export function readConfig(): Config {
     webSearchEnabled: process.env.WEB_SEARCH_ENABLED !== "false",
     computerEnabled: process.env.COMPUTER_ENABLED === "true",
     computerImage: process.env.COMPUTER_IMAGE,
+    computerInternet,
     // A blank line from .env is unset; otherwise every such install would share one name.
     computerDeploymentId: process.env.COMPUTER_DEPLOYMENT_ID?.trim() || undefined,
     computerProvider,

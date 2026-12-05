@@ -19,13 +19,24 @@ export interface ComputerSession {
 export interface ComputerBackend {
   provider: ComputerProvider;
   receipts: string;
-  network: "enabled" | "disabled";
+  network: "enabled" | "allowlist" | "disabled";
   state(owner: string): Promise<ComputerState>;
   start(owner: string): Promise<void>;
   stop(owner: string): Promise<void>;
   running(owner: string): Promise<ComputerSession>;
 }
 const controlTimeout = 10000;
+/** The internal-only compose network whose single way out is the computer-proxy service. */
+export const computerNetwork = "openkitty-computer";
+export const computerProxyUrl = "http://computer-proxy:3128";
+const proxyEnv = {
+  HTTP_PROXY: computerProxyUrl,
+  HTTPS_PROXY: computerProxyUrl,
+  http_proxy: computerProxyUrl,
+  https_proxy: computerProxyUrl,
+  NO_PROXY: "localhost,127.0.0.1",
+  no_proxy: "localhost,127.0.0.1",
+};
 const stopped = () => new AppError("Start the computer before using its terminal or files", 409);
 const inspectionSchema = z.object({
   Id: z.string(),
@@ -74,11 +85,20 @@ type Inspection = z.infer<typeof inspectionSchema>;
 export class DockerComputer implements ComputerBackend {
   readonly provider = "docker";
   readonly receipts = "computer-commands";
-  readonly network = "disabled";
   constructor(
     private readonly config: Config,
     private readonly docker: DockerRunner,
   ) {}
+  private get mode() {
+    return this.config.computerInternet ?? "off";
+  }
+  get network() {
+    return ({ off: "disabled", allowlist: "allowlist", full: "enabled" } as const)[this.mode];
+  }
+  /** Docker's network for the current COMPUTER_INTERNET setting. */
+  private dockerNetwork() {
+    return { off: "none", allowlist: computerNetwork, full: "bridge" }[this.mode];
+  }
   private image() {
     const image = this.config.computerImage ?? "openfuse-computer:local";
     if (!/^[a-zA-Z0-9][a-zA-Z0-9._/:@-]{0,250}$/.test(image))
@@ -104,7 +124,11 @@ export class DockerComputer implements ComputerBackend {
       );
     return result.stdout;
   }
-  private async inspect(owner: string): Promise<Inspection | undefined> {
+  /** A computer created under another COMPUTER_INTERNET setting is reported, not trusted:
+   * start() replaces it and running() refuses it. Every other check still fails closed. */
+  private async inspect(
+    owner: string,
+  ): Promise<(Inspection & { networkCurrent: boolean }) | undefined> {
     const identity = computerIdentity(this.config, owner);
     const found = (
       await this.checked([
@@ -131,9 +155,19 @@ export class DockerComputer implements ComputerBackend {
       c.Config.User === "1000:1000" &&
       c.Config.WorkingDir === "/workspace" &&
       Object.entries(identity.labels).every(([key, value]) => c.Config.Labels?.[key] === value) &&
-      c.Config.Env.every((value) =>
-        ["PATH", "HOME", "LANG", "NODE_VERSION", "YARN_VERSION"].includes(value.split("=")[0]),
-      ) &&
+      c.Config.Env.every((value) => {
+        const [key, ...rest] = value.split("=");
+        if (key in proxyEnv) return rest.join("=") === proxyEnv[key as keyof typeof proxyEnv];
+        return [
+          "PATH",
+          "HOME",
+          "LANG",
+          "NODE_VERSION",
+          "YARN_VERSION",
+          "PIP_USER",
+          "PIP_BREAK_SYSTEM_PACKAGES",
+        ].includes(key);
+      }) &&
       JSON.stringify(c.Config.Entrypoint) === '["/usr/bin/sleep"]' &&
       JSON.stringify(c.Config.Cmd) === '["infinity"]' &&
       h.ReadonlyRootfs &&
@@ -142,7 +176,6 @@ export class DockerComputer implements ComputerBackend {
       empty(h.CapAdd) &&
       h.SecurityOpt?.length === 1 &&
       h.SecurityOpt.includes("no-new-privileges") &&
-      h.NetworkMode === "none" &&
       h.Memory > 0 &&
       h.Memory <= 536870912 &&
       h.MemorySwap === h.Memory &&
@@ -165,14 +198,20 @@ export class DockerComputer implements ComputerBackend {
       c.Mounts[0].Name === identity.volume &&
       c.Mounts[0].Destination === "/workspace" &&
       c.Mounts[0].RW &&
-      Object.keys(c.NetworkSettings.Networks).every((network) => network === "none");
+      ["none", computerNetwork, "bridge"].includes(h.NetworkMode) &&
+      Object.keys(c.NetworkSettings.Networks).every((network) => network === h.NetworkMode);
     if (!safe)
       throw new AppError(
         "Computer ownership or isolation does not match this deployment; refusing to attach",
         409,
       );
     await this.verifyVolume(owner);
-    return c;
+    const expected = this.dockerNetwork();
+    const proxied = c.Config.Env.some((value) => value.startsWith("HTTPS_PROXY="));
+    return {
+      ...c,
+      networkCurrent: h.NetworkMode === expected && proxied === (this.mode === "allowlist"),
+    };
   }
   private async verifyVolume(owner: string) {
     const identity = computerIdentity(this.config, owner);
@@ -207,10 +246,12 @@ export class DockerComputer implements ComputerBackend {
   async start(owner: string) {
     const identity = computerIdentity(this.config, owner);
     const existing = await this.inspect(owner);
-    if (existing) {
+    if (existing?.networkCurrent) {
       if (!existing.State.Running) await this.checked(["container", "start", identity.container]);
       return;
     }
+    // The internet setting changed: replace the container; /workspace lives in its volume.
+    if (existing) await this.checked(["container", "rm", "--force", identity.container]);
     const labels = Object.entries(identity.labels).flatMap(([key, value]) => [
       "--label",
       `${key}=${value}`,
@@ -245,7 +286,7 @@ export class DockerComputer implements ComputerBackend {
       "--security-opt",
       "no-new-privileges",
       "--network",
-      "none",
+      this.dockerNetwork(),
       "--ipc",
       "private",
       "--memory",
@@ -266,6 +307,9 @@ export class DockerComputer implements ComputerBackend {
       "HOME=/workspace",
       "--env",
       "LANG=C.UTF-8",
+      ...(this.mode === "allowlist"
+        ? Object.entries(proxyEnv).flatMap(([key, value]) => ["--env", `${key}=${value}`])
+        : []),
       "--entrypoint",
       "/usr/bin/sleep",
       this.image(),
@@ -285,7 +329,13 @@ export class DockerComputer implements ComputerBackend {
       ]);
   }
   async running(owner: string): Promise<ComputerSession> {
-    if ((await this.state(owner)) !== "running") throw stopped();
+    const info = await this.inspect(owner);
+    if (!info?.State.Running) throw stopped();
+    if (!info.networkCurrent)
+      throw new AppError(
+        "The computer's network isolation no longer matches COMPUTER_INTERNET. Stop and start the computer to apply it.",
+        409,
+      );
     const container = computerIdentity(this.config, owner).container;
     return {
       exec: (command, cwd, signal) =>

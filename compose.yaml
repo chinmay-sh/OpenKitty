@@ -17,7 +17,9 @@
 #   browser           hardened Chromium worker so the agent can browse the web
 #                     (add WORKER_TOKEN=<32+ random characters> to .env)
 #   computer          isolated Linux computer for the agent (add COMPUTER_ENABLED=true to .env;
-#                     gives the server control of Docker through a restricted proxy)
+#                     gives the server control of Docker through a restricted proxy). Its internet
+#                     goes through an allowlist proxy (GitHub, PyPI, npm; COMPUTER_ALLOWED_HOSTS
+#                     adds more). COMPUTER_INTERNET=full gives it the open internet; off cuts it.
 #   cloudflare        Cloudflare Tunnel for remote access
 #   tailscale         Tailscale (HTTPS on your tailnet) for remote access
 
@@ -42,6 +44,7 @@ services:
       # Optional services on the compose network; each stays off until its profile and setting are on.
       BROWSER_WORKER_URL: ${BROWSER_WORKER_URL:-http://browser:8790}
       DOCKER_HOST: ${DOCKER_HOST:-tcp://docker-proxy:2375}
+      COMPUTER_INTERNET: ${COMPUTER_INTERNET:-allowlist}
       # In a container the API is reachable beyond loopback, so it always runs as a live
       # workspace protected by the access key (sample mode is localhost-only).
       WORKSPACE_MODE: live
@@ -151,6 +154,28 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     restart: unless-stopped
 
+  # The computer's only way out in COMPUTER_INTERNET=allowlist: computers join the internal
+  # "computer" network, which has no route out except this proxy. It reuses the browser worker's
+  # egress proxy (public addresses only) and adds a host allowlist.
+  computer-proxy:
+    profiles: [computer]
+    image: openkitty-browser
+    build:
+      context: ./apps/worker
+    command: ["node", "--experimental-strip-types", "src/egress.ts"]
+    init: true
+    restart: unless-stopped
+    environment:
+      ALLOWED_HOSTS: ${COMPUTER_ALLOWED_HOSTS:-}
+    networks: [default, computer]
+    mem_limit: 256m
+    pids_limit: 64
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
   computer-image:
     profiles: [computer]
     image: openfuse-computer:local
@@ -189,6 +214,12 @@ services:
       - openkitty-tailscale:/var/lib/tailscale
       - ./infra/tailscale:/config:ro
     restart: unless-stopped
+
+networks:
+  computer:
+    # Fixed name: the server attaches each computer to it by this name.
+    name: openkitty-computer
+    internal: true
 
 volumes:
   openkitty-data:

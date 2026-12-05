@@ -61,6 +61,15 @@ test("API protects private data and rejects unrelated web origins", async () => 
     ).status,
     403,
   );
+  // The bundled web app may be opened at any address, e.g. a LAN IP: same-origin is allowed.
+  assert.equal(
+    (
+      await app.request("http://192.168.1.20:8787/api/workspace", {
+        headers: { ...headers(), Origin: "http://192.168.1.20:8787", Host: "192.168.1.20:8787" },
+      })
+    ).status,
+    200,
+  );
 });
 test("signing out revokes only the current session", async () => {
   const signIn = await app.request("/api/session", {

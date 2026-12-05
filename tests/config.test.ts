@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import {
   accessKeyFromEnv,
@@ -117,4 +120,31 @@ test("OPENKITTY_ACCESS_KEY wins over the OpenFuse name it replaces", () => {
   assert.equal(accessKeyFromEnv({ OPENFUSE_ACCESS_KEY: key }), key);
   assert.equal(accessKeyFromEnv({}), undefined);
   assert.equal(defaultDataDir, ".openkitty");
+});
+
+test("live mode without keys generates them once and keeps them in DATA_DIR", (t) => {
+  const previous = { ...process.env };
+  const dataDir = mkdtempSync(join(tmpdir(), "openkitty-keys-"));
+  t.after(() => {
+    process.env = previous;
+    rmSync(dataDir, { recursive: true, force: true });
+  });
+  process.env.WORKSPACE_MODE = "live";
+  process.env.HOST = "0.0.0.0";
+  process.env.DATA_DIR = dataDir;
+  for (const key of ["OPENKITTY_ACCESS_KEY", "OPENFUSE_ACCESS_KEY", "TOKEN_ENCRYPTION_KEY"])
+    delete process.env[key];
+  const first = readConfig();
+  assert.ok((first.accessKey ?? "").length >= 24);
+  assert.equal(Buffer.from(first.encryptionKey ?? "", "base64").length, 32);
+  assert.equal(first.accessKeyFile, join(dataDir, "access-key"));
+  assert.equal(readFileSync(join(dataDir, "access-key"), "utf8"), first.accessKey);
+  const second = readConfig();
+  assert.equal(second.accessKey, first.accessKey, "the same key survives a restart");
+  assert.equal(second.encryptionKey, first.encryptionKey);
+
+  process.env.OPENKITTY_ACCESS_KEY = "x".repeat(30);
+  const chosen = readConfig();
+  assert.equal(chosen.accessKey, "x".repeat(30), "a configured key wins");
+  assert.equal(chosen.accessKeyFile, undefined);
 });

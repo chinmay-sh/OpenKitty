@@ -1,5 +1,6 @@
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { parseEnv } from "node:util";
 
 /** .env keys whose file value loses to a different value already set in the environment. */
@@ -35,6 +36,8 @@ export interface Config {
   dataDir: string;
   databaseUrl?: string;
   accessKey?: string;
+  /** Set when the access key was generated and saved here because none was configured. */
+  accessKeyFile?: string;
   encryptionKey?: string;
   model?: string;
   jevMode?: "off" | "sample" | "live";
@@ -83,6 +86,22 @@ export function browserWorkerUrl(value?: string): string | undefined {
 
 /** The data directory when DATA_DIR is unset, relative to the working directory. */
 export const defaultDataDir = ".openkitty";
+
+/** Reads a private secret file, creating it first (mode 0600) when it does not exist. */
+export function readOrCreateSecret(path: string, create: () => string): string {
+  if (existsSync(path)) return readFileSync(path, "utf8").trim();
+  mkdirSync(resolve(path, ".."), { recursive: true, mode: 0o700 });
+  const value = create();
+  try {
+    writeFileSync(path, value, { mode: 0o600, flag: "wx" });
+    return value;
+  } catch (error) {
+    // Another process created it first; use its value.
+    if (error instanceof Error && "code" in error && error.code === "EEXIST")
+      return readFileSync(path, "utf8").trim();
+    throw error;
+  }
+}
 
 /** The access key from OPENKITTY_ACCESS_KEY, else from the OpenFuse name it replaces. */
 export function accessKeyFromEnv(env: Record<string, string | undefined> = process.env) {
@@ -166,6 +185,19 @@ export function readConfig(): Config {
     trustProxy: process.env.TRUST_PROXY === "true",
     webDir: process.env.WEB_DIR?.trim() || undefined,
   };
+  // Zero-config live mode (e.g. a bare `docker compose up`): generate missing secrets once and
+  // keep them in DATA_DIR so they survive restarts. Explicitly configured values always win.
+  if (mode === "live") {
+    if (!config.accessKey) {
+      config.accessKeyFile = join(config.dataDir, "access-key");
+      config.accessKey = readOrCreateSecret(config.accessKeyFile, () =>
+        randomBytes(24).toString("base64url"),
+      );
+    }
+    config.encryptionKey ||= readOrCreateSecret(join(config.dataDir, "token-encryption-key"), () =>
+      randomBytes(32).toString("base64"),
+    );
+  }
   if (
     mode === "live" &&
     (!config.accessKey || config.accessKey.length < 24 || !config.encryptionKey)

@@ -73,7 +73,7 @@ export default function App() {
   const [server, setServer] = useState(DEFAULT_API_URL);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
-  const connect = useCallback(async (key?: string, serverUrl?: string) => {
+  const connect = useCallback(async (key?: string, serverUrl?: string, quiet = false) => {
     setBusy(true);
     setError("");
     try {
@@ -82,7 +82,10 @@ export default function App() {
       await saveSession({ token: session.token, serverUrl: API_URL });
       setToken(session.token);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      const message = e instanceof Error ? e.message : String(e);
+      // The keyless attempt at launch only works for local sample servers; a live server simply
+      // shows the form instead of an error the person did not cause.
+      if (!(quiet && /access key/i.test(message))) setError(message);
     } finally {
       setBusy(false);
     }
@@ -109,7 +112,7 @@ export default function App() {
           return;
         }
       }
-      await connect();
+      await connect(undefined, undefined, true);
     })();
   }, [connect]);
   return (
@@ -163,8 +166,9 @@ export default function App() {
                   Open workspace
                 </Button>
                 <Text style={[s.small, { marginTop: 15 }]}>
-                  Local workspaces open without a key. Make sure your OpenKitty server is running at{" "}
-                  {API_URL}.
+                  The access key is in your server&apos;s logs:{" "}
+                  <Text style={{ fontWeight: "600" }}>docker compose logs openkitty</Text>. Local
+                  sample workspaces open without one.
                 </Text>
               </Card>
             )}

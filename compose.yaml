@@ -1,23 +1,31 @@
-# OpenKitty self-hosting. Copy .env.example to .env first and adjust it.
+# OpenKitty: one command to run it.
 #
-# Default (no profile): `docker compose up --build -d` starts only the API, bound
-# to http://127.0.0.1:8787. By default it uses its embedded SQLite database stored
-# in the openkitty-data volume (/data); set DATABASE_URL in .env to switch to
-# Postgres or MySQL and start the matching profile below alongside it.
+#   docker compose up -d
+#   docker compose logs openkitty     # shows the generated access key
 #
-# Optional services are enabled with --profile, e.g.
-#   docker compose --profile browser --profile postgres up --build -d
-# Available profiles: postgres, mysql, browser, cloudflare, tailscale.
+# Then open http://localhost:8787 (or point the Android app at this machine).
+# No .env is needed to start: the server generates its access key and encryption key
+# on first run and keeps them in the openkitty-data volume. Add a model key to chat:
+# put MODEL=openai/<model-id> and OPENAI_API_KEY=... in .env (Anthropic and Gemini work too;
+# see .env.example).
 #
-# The API listens beyond loopback inside the container, so it runs in live mode:
-# .env needs WORKSPACE_MODE=live, OPENKITTY_ACCESS_KEY and TOKEN_ENCRYPTION_KEY.
+# The image is pulled from ghcr.io when available, otherwise built from this folder.
+# `docker compose up -d --build` always builds from source.
+#
+# Optional services, enabled with --profile (e.g. `docker compose --profile browser up -d`):
+#   postgres, mysql   use a server database instead of the built-in SQLite
+#   browser           hardened Chromium worker so the agent can browse the web
+#   cloudflare        Cloudflare Tunnel for remote access
+#   tailscale         Tailscale (HTTPS on your tailnet) for remote access
 
 name: openkitty
 
 services:
   openkitty:
+    image: ghcr.io/chinmay-sh/openkitty:${OPENKITTY_VERSION:-latest}
     build: .
-    # Pass .env into the container (see the live-mode note above).
+    pull_policy: missing
+    # Optional settings from .env (model keys, database URL, voice, tunnels...).
     env_file:
       - path: .env
         required: false
@@ -26,8 +34,15 @@ services:
       # public. Pinned here so a HOST/PORT from .env cannot break the mapping.
       HOST: 0.0.0.0
       PORT: 8787
+      # Data always lives in the openkitty-data volume, whatever DATA_DIR says in .env.
+      DATA_DIR: /data
+      # In a container the API is reachable beyond loopback, so it always runs as a live
+      # workspace protected by the access key (sample mode is localhost-only).
+      WORKSPACE_MODE: live
     ports:
-      - "127.0.0.1:8787:8787"
+      # Only this machine by default. Set OPENKITTY_BIND=0.0.0.0 in .env to reach it from your
+      # phone on the same Wi-Fi (prefer the tailscale or cloudflare profile outside your home).
+      - "${OPENKITTY_BIND:-127.0.0.1}:${OPENKITTY_PORT:-8787}:8787"
     volumes:
       - openkitty-data:/data
     restart: unless-stopped

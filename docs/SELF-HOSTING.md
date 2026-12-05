@@ -4,28 +4,25 @@ OpenKitty runs on your own server with no cloud account. Chat threads, tasks, do
 
 ## Quick start with Docker
 
-Requires Docker with Compose. Generate two secrets:
+Requires Docker with Compose. From the repository root:
 
 ```sh
-OPENKITTY_ACCESS_KEY=$(openssl rand -base64 32)   # at least 24 characters
-TOKEN_ENCRYPTION_KEY=$(openssl rand -base64 32)   # 32 random bytes, base64-encoded
+docker compose up -d
+docker compose logs openkitty | grep "Access key"
 ```
 
-Create a `.env` in the repository root:
+That is all. On first start the server generates its access key and token-encryption key and keeps them in the `openkitty-data` volume (`/data/access-key`, `/data/token-encryption-key`), so they survive restarts and upgrades. The image is pulled from `ghcr.io` when it is available to you; otherwise Compose builds it from this folder (`docker compose up -d --build` always builds).
+
+The API and web app run at **http://127.0.0.1:8787**. Health check: `http://127.0.0.1:8787/api/health`. Sign in with the access key from the logs.
+
+To chat, add a model to a `.env` next to `compose.yaml` and run `docker compose up -d` again:
 
 ```dotenv
-WORKSPACE_MODE=live
-OPENKITTY_ACCESS_KEY=<generated key>
-TOKEN_ENCRYPTION_KEY=<generated key>
+MODEL=openai/<model-id>
+OPENAI_API_KEY=sk-...
 ```
 
-`WORKSPACE_MODE=live` is required inside Docker because the server binds beyond loopback. Then:
-
-```sh
-docker compose up --build -d
-```
-
-The API and web app run at **http://127.0.0.1:8787**. Health check: `http://127.0.0.1:8787/api/health`. Sign in with your `OPENKITTY_ACCESS_KEY`.
+Optional: set your own `OPENKITTY_ACCESS_KEY` (24+ characters) or `TOKEN_ENCRYPTION_KEY` (32 random bytes, base64) in `.env`; configured values always win over generated ones. Keep the `openkitty-data` volume backed up: losing `/data/token-encryption-key` makes stored Google and vault secrets unreadable.
 
 ## Choose a database
 
@@ -148,7 +145,7 @@ Tags with a hyphen (for example `v0.2.0-beta.1`) become pre-releases and do not 
 Notes:
 
 - For a private repository the image is private too: run `docker login ghcr.io` with a token that has `read:packages`, or make the package public in its GitHub settings.
-- To use the published image with `compose.yaml`, replace `build: .` under the `openkitty` service with `image: ghcr.io/<owner>/openkitty:<version>`.
+- `compose.yaml` already uses the published image (`ghcr.io/chinmay-sh/openkitty:latest`); set `OPENKITTY_VERSION=0.1.0` in `.env` to pin a release, then `docker compose pull && docker compose up -d`.
 - The APK is signed with the default debug key from the Expo template. That is fine for sideloading and updates install over each other; Play Store publishing needs your own signing key.
 
 ## Run without Docker

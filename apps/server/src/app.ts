@@ -35,6 +35,14 @@ import {
 import { newThread, SqlAgentRunner, type ThreadRecord } from "./threads.ts";
 import { WorkspaceService } from "./workspace.ts";
 
+function sameOrigin(origin: string, host?: string) {
+  try {
+    return Boolean(host) && new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
 export async function createApp(
   db: Store,
   config: Config,
@@ -61,7 +69,10 @@ export async function createApp(
   const origins = new Set([...config.allowedOrigins, new URL(config.publicUrl).origin]);
   app.use("*", async (c, next) => {
     const origin = c.req.header("origin");
-    if (origin && !origins.has(origin)) return c.json({ error: "Origin is not allowed" }, 403);
+    // The bundled web app calls its own server, so same-origin requests work at any address
+    // (localhost, a LAN IP, a tunnel hostname); other origins must be listed in ALLOWED_ORIGINS.
+    if (origin && !origins.has(origin) && !sameOrigin(origin, c.req.header("host")))
+      return c.json({ error: "Origin is not allowed" }, 403);
     c.header("X-Content-Type-Options", "nosniff");
     c.header("Referrer-Policy", "no-referrer");
     c.header("Cache-Control", "no-store");
@@ -460,11 +471,6 @@ export async function createApp(
     return c.json({ ok: true });
   });
   app.all("/api/copilotkit/*", async (c) => {
-    if (!agentConfigured(config))
-      throw new AppError(
-        "Configure a model and provider API key, or a valid AG-UI endpoint, to start chat",
-        503,
-      );
     const response = await runtime.fetch(c.req.raw);
     // Runtime 1.70 emits SSE strings; a WHATWG Response body requires byte chunks.
     const encoder = new TextEncoder();

@@ -53,6 +53,8 @@ No database to install, no keys to generate by hand: data lives in SQLite inside
 > [!TIP]
 > Want more? Every extra is one flag away: `docker compose --profile browser up -d` adds a hardened Chromium the agent can browse with. See [optional services](#-optional-services).
 
+**Running it on a server or VPS?** Follow the [self-hosting guide](docs/SELF-HOSTING.md): [deploy on a VPS](docs/SELF-HOSTING.md#deploy-on-a-vps) with HTTPS through Tailscale, a Cloudflare Tunnel or your own domain, plus [backups and upgrades](docs/SELF-HOSTING.md#backups-and-upgrades).
+
 ## ✨ Features
 
 | | |
@@ -127,7 +129,7 @@ Enable any combination with `--profile`:
 | Profile | Adds |
 | --- | --- |
 | `browser` | Hardened Playwright Chromium worker with persistent profiles and a live takeover console. Add `WORKER_TOKEN=<32+ random characters>` to `.env`. |
-| `computer` | An isolated Linux computer for the agent (nonroot container, persistent `/workspace`, no network). Add `COMPUTER_ENABLED=true` to `.env`. It reaches Docker through a restricted proxy; anything that can create containers can effectively control the host, so only enable it on a machine you trust. |
+| `computer` | An isolated Linux computer for the agent and its skills (nonroot container, persistent `/workspace`, internet only to GitHub, PyPI and npm by default). Add `COMPUTER_ENABLED=true` to `.env`. It reaches Docker through a restricted proxy; anything that can create containers can effectively control the host, so only enable it on a machine you trust. |
 | `postgres` / `mysql` | A database server. Point `DATABASE_URL` at it (examples in `compose.yaml`). |
 | `tailscale` | Private HTTPS access from any of your devices. |
 | `cloudflare` | A Cloudflare Tunnel to a public hostname (optionally behind Cloudflare Access). |

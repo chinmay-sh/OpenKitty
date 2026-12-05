@@ -1,6 +1,6 @@
 # Self-hosting OpenKitty
 
-OpenKitty runs on your own server with no cloud account. Chat threads, tasks, documents, and browser sessions live in your own database. This guide covers Docker, databases, remote access, voice, the Android app, and running without Docker.
+OpenKitty runs on your own server with no cloud account. Chat threads, tasks, documents, and browser sessions live in your own database. This guide covers Docker, deploying on a VPS, databases, remote access, the browser and Linux computer, skills, voice, backups, the Android app, and running without Docker.
 
 ## Quick start with Docker
 
@@ -23,6 +23,64 @@ OPENAI_API_KEY=sk-...
 ```
 
 Optional: set your own `OPENKITTY_ACCESS_KEY` (24+ characters) or `TOKEN_ENCRYPTION_KEY` (32 random bytes, base64) in `.env`; configured values always win over generated ones. Keep the `openkitty-data` volume backed up: losing `/data/token-encryption-key` makes stored Google and vault secrets unreadable.
+
+## Deploy on a VPS
+
+Any small Linux server works: 1 vCPU and 2 GB RAM for chat and tasks, 4 GB if you also run the browser and the Linux computer. These steps assume Ubuntu or Debian.
+
+1. **Install Docker** with the Compose plugin:
+   ```sh
+   curl -fsSL https://get.docker.com | sh
+   ```
+2. **Get OpenKitty** and start it:
+   ```sh
+   git clone https://github.com/chinmay-sh/OpenKitty.git && cd OpenKitty
+   docker compose up -d
+   docker compose logs openkitty | grep "Access key"
+   ```
+3. **Configure** a `.env` next to `compose.yaml` (all options: [.env.example](../.env.example)):
+   ```dotenv
+   MODEL=openai/<model-id>
+   OPENAI_API_KEY=sk-...
+   TZ=Europe/Berlin                  # the daily usage cap resets at local midnight
+   WORKER_TOKEN=<openssl rand -hex 24>   # for --profile browser
+   COMPUTER_ENABLED=true             # for --profile computer
+   ```
+   Then `docker compose --profile browser --profile computer up -d` (leave out the profiles you don't want).
+4. **Reach it securely.** The server listens on `127.0.0.1:8787` only, so nothing is exposed until you choose a way in:
+   - **Tailscale** (recommended, private to your devices) or a **Cloudflare Tunnel**: see [Remote access](#remote-access). Neither needs an open port.
+   - **Your own domain** with a reverse proxy on the host, for example [Caddy](https://caddyserver.com), which gets HTTPS certificates automatically. A `Caddyfile` with
+     ```
+     openkitty.example.com {
+       reverse_proxy 127.0.0.1:8787
+     }
+     ```
+     is enough. Then set `PUBLIC_API_URL=https://openkitty.example.com` and `TRUST_PROXY=true`.
+
+   Don't set `OPENKITTY_BIND=0.0.0.0` on a VPS: that serves plain HTTP to the internet, and the access key would travel unencrypted.
+5. **Firewall:** allow only SSH (and 80/443 if you use Caddy), e.g. `ufw allow OpenSSH && ufw allow 80,443/tcp && ufw enable`. Docker-published ports bypass `ufw`, which is one more reason to keep the default `127.0.0.1` binding.
+
+Then install the [Android app](#android-app) and sign in with your `https://` address and the access key.
+
+## Backups and upgrades
+
+Everything lives in Docker volumes; `openkitty-data` is the one that matters (database, files, access key and the encryption key for saved secrets). Back it up with:
+
+```sh
+docker run --rm -v openkitty_openkitty-data:/data -v "$PWD":/backup alpine \
+  tar czf /backup/openkitty-data.tgz -C /data .
+```
+
+(Compose prefixes volume names with the project name, `openkitty`.) Losing `token-encryption-key` makes stored Google and vault secrets unreadable, so keep backups somewhere safe. With Postgres or MySQL, back up that database too.
+
+To upgrade:
+
+```sh
+git pull
+docker compose pull && docker compose up -d
+```
+
+Add your `--profile` flags to `up -d`. Pin a release instead of `latest` with `OPENKITTY_VERSION=0.1.0` in `.env`.
 
 ## Choose a database
 
@@ -56,7 +114,7 @@ The API sends an SSE keepalive every 15 seconds so tunnels do not drop long repl
 ### Tailscale
 
 1. Start the sidecar: `docker compose --profile tailscale up --build -d` with `TS_AUTHKEY` in `.env` (from the Tailscale admin console).
-2. The node serves HTTPS at `https://openkitty.<tailnet>.ts.net` (config in [infra/tailscale/serve.json](infra/tailscale/serve.json)).
+2. The node serves HTTPS at `https://openkitty.<tailnet>.ts.net` (config in [infra/tailscale/serve.json](../infra/tailscale/serve.json)).
 3. Set `PUBLIC_API_URL=https://openkitty.<tailnet>.ts.net` and `TRUST_PROXY=true`.
 
 ### Cloudflare Tunnel
@@ -86,17 +144,31 @@ Without this profile, chat, drafts, and tasks still work; page reads, screenshot
 
 ## Linux computer
 
-The computer profile gives the agent an isolated Linux container (nonroot, persistent `/workspace` volume, no network, 30-second command limit):
+The computer profile gives the agent an isolated Linux container (nonroot, persistent `/workspace` volume, 30-second command limit). It ships Python with PDF, Word, PowerPoint and Excel libraries, which is what skills use:
 
 ```sh
 docker compose --profile computer up -d
 ```
 
-with `COMPUTER_ENABLED=true` in `.env`. It adds a Docker API proxy that only allows container, volume and exec calls, and builds the `openfuse-computer:local` image on first start. Be aware that anything allowed to create containers can effectively control the Docker host, so enable this only on a machine you trust. Details: [COMPUTER.md](COMPUTER.md).
+with `COMPUTER_ENABLED=true` in `.env`. It adds a Docker API proxy that only allows container, volume and exec calls, and builds the `openfuse-computer:local` image on first start. Be aware that anything allowed to create containers can effectively control the Docker host, so enable this only on a machine you trust.
+
+Its internet access is set by `COMPUTER_INTERNET`:
+
+| Value | What the computer can reach |
+| --- | --- |
+| `allowlist` (default) | Only GitHub, PyPI and npm (plus `COMPUTER_ALLOWED_HOSTS`), through the `computer-proxy` service. `git clone`, `pip install` and `npm install` work; a page that tricks the agent can't send your files anywhere else. |
+| `full` | The whole internet, without that protection. |
+| `off` | Nothing. |
+
+Changing it replaces the computer on its next start; `/workspace` is kept. Details: [COMPUTER.md](COMPUTER.md).
 
 ## Custom tools (MCP)
 
 Add remote MCP servers (streamable HTTP or SSE) in the app under **Apps → Custom tools (MCP)**, or ask the agent in chat ("add the MCP server at https://mcp.deepwiki.com/mcp and call it DeepWiki"). Optional auth headers are stored encrypted. Their tools appear to the agent as `mcp__<server>__<tool>`; like web content, their results are treated as untrusted data. See [apps/worker/README.md](../apps/worker/README.md) for the worker's API and network boundary.
+
+## Skills
+
+Skills are folders with a `SKILL.md` (instructions, plus optional scripts) that the agent loads when a job needs them, for example the [Anthropic skills](https://github.com/anthropics/skills) for PDF, Word, PowerPoint and Excel files. Import them from any public GitHub repository under **Apps → Skills**, or ask in chat ("import the pdf skill from https://github.com/anthropics/skills"). The agent can also save its own. Scripts run on the [Linux computer](#linux-computer), so enable it for skills that need them. No configuration is needed.
 
 ## Voice
 

@@ -7,6 +7,7 @@ import {
   type PdfDownload,
   readDownloadFailures,
 } from "./downloads.ts";
+import { describeElement, ELEMENT_SELECTOR, MAX_ELEMENTS, snapshotPage } from "./elements.ts";
 import { WorkerError } from "./errors.ts";
 import { validatePublicUrl } from "./network.ts";
 import { startEgressProxy } from "./proxy.ts";
@@ -137,6 +138,17 @@ export async function createBrowserManager(
     }
     return refresh(id);
   }
+  async function snapshot(id: string) {
+    const { page } = active(id);
+    await validatePublicUrl(page.url());
+    // Evaluation is fixed by the worker; callers cannot inject JavaScript.
+    const result = (await page.evaluate(
+      `(${snapshotPage.toString()})(${describeElement.toString()}, ${JSON.stringify(ELEMENT_SELECTOR)}, ${MAX_ELEMENTS})`,
+    )) as ReturnType<typeof snapshotPage>;
+    await validatePublicUrl(result.url);
+    await refresh(id);
+    return result;
+  }
   async function closeSession(id: string) {
     const instance = running.get(id);
     const stored = sessions.get(id);
@@ -156,6 +168,17 @@ export async function createBrowserManager(
     sessions.set(id, result);
     await persist(result);
     return result;
+  }
+  /** Removes a profile and its record. `onlyClosed` refuses a running session instead of closing it. */
+  async function deleteSession(id: string, onlyClosed = false) {
+    if (running.has(id)) {
+      if (onlyClosed)
+        throw new WorkerError("SESSION_ACTIVE", "This browser session is open.", 409);
+      await closeSession(id);
+    }
+    sessions.delete(id);
+    await rm(directory(id), { recursive: true, force: true });
+    return { id, deleted: true };
   }
   async function createSession(id: string, url: string) {
     await validatePublicUrl(url);
@@ -302,6 +325,8 @@ export async function createBrowserManager(
       serial("create", () => serial(id, () => createSession(id, url))),
     navigate: (id: string, url: string) => serial(id, () => navigate(id, url)),
     closeSession: (id: string) => serial(id, () => closeSession(id)),
+    deleteSession: (id: string, onlyClosed?: boolean) =>
+      serial(id, () => deleteSession(id, onlyClosed)),
     screenshot: (id: string) =>
       serial(id, () => active(id).page.screenshot({ type: "png", timeout: 10_000 })),
     read: (id: string) =>
@@ -365,6 +390,142 @@ export async function createBrowserManager(
           await page.mouse.wheel(0, deltaY);
         else throw new WorkerError("INVALID_INPUT", "Unsupported browser input or coordinates.");
         return refresh(id);
+      }),
+    login: (id: string, input: Record<string, unknown>) =>
+      serial(id, async () => {
+        const { origins, username, password } = input;
+        if (
+          !Array.isArray(origins) ||
+          !origins.length ||
+          !origins.every((origin) => typeof origin === "string") ||
+          typeof username !== "string" ||
+          typeof password !== "string" ||
+          !password ||
+          username.length > 1000 ||
+          password.length > 1000
+        )
+          throw new WorkerError(
+            "INVALID_LOGIN",
+            "A login needs its sites, a username and a password.",
+          );
+        const { page } = active(id);
+        // The server decides which origins a login belongs to; this re-checks before every keystroke.
+        const onSite = () => {
+          if (!origins.includes(new URL(page.url()).origin))
+            throw new WorkerError(
+              "ORIGIN_MISMATCH",
+              "The page is not on the saved login's site.",
+              403,
+            );
+        };
+        const noForm = new WorkerError(
+          "NO_LOGIN_FORM",
+          "No sign-in form was found on this page.",
+          422,
+        );
+        // page.locator searches only the main frame, so a cross-origin iframe never gets the secret.
+        const passwordField = page.locator("input[type=password]:visible").first();
+        const usernameField = page
+          .locator(
+            [
+              'input[autocomplete~="username" i]',
+              "input[type=email]",
+              "input[name*=user i]",
+              "input[name*=email i]",
+              "input[name*=login i]",
+              "input[id*=user i]",
+              "input[id*=email i]",
+            ]
+              .map((selector) => `${selector}:not([type=password]):not([type=hidden]):visible`)
+              .join(", "),
+          )
+          .first();
+        onSite();
+        if (!(await passwordField.count())) {
+          // Two-step sign-in: the username page comes first, the password page after it.
+          if (!(await usernameField.count())) throw noForm;
+          await usernameField.fill(username);
+          await usernameField.press("Enter");
+          await passwordField.waitFor({ state: "visible", timeout: 10_000 }).catch(() => {
+            throw noForm;
+          });
+          onSite();
+        } else if (username && (await usernameField.count())) {
+          await usernameField.fill(username);
+          onSite();
+        }
+        await passwordField.fill(password);
+        onSite();
+        await passwordField.press("Enter");
+        await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+        await validatePublicUrl(page.url());
+        return {
+          session: await refresh(id),
+          passwordFieldVisible: (await page.locator("input[type=password]:visible").count()) > 0,
+        };
+      }),
+    snapshot: (id: string) => serial(id, () => snapshot(id)),
+    act: (id: string, input: Record<string, unknown>) =>
+      serial(id, async () => {
+        const { page } = active(id);
+        await validatePublicUrl(page.url());
+        const { action, ref, text, allowSubmit } = input;
+        if (action === "press") {
+          if (
+            typeof text !== "string" ||
+            !/^(Tab|Shift\+Tab|Escape|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|PageUp|PageDown|Home|End|Space)$/.test(
+              text,
+            )
+          )
+            throw new WorkerError(
+              "INVALID_ACTION",
+              "Press one of Tab, Shift+Tab, Escape, the arrow keys, PageUp, PageDown, Home, End or Space.",
+            );
+          await page.keyboard.press(text === "Space" ? " " : text);
+        } else {
+          if (typeof ref !== "string" || !/^\d{1,4}$/.test(ref))
+            throw new WorkerError(
+              "INVALID_ACTION",
+              "Give the element's ref number from the snapshot.",
+            );
+          // page.locator searches only the main frame, like the snapshot.
+          const target = page.locator(`[data-okitty-ref="${ref}"]`);
+          if (!(await target.count()))
+            throw new WorkerError(
+              "STALE_REF",
+              "That element is gone; take a new snapshot and use its numbers.",
+              409,
+            );
+          // Re-read the element now: the page could have changed it since the snapshot.
+          const info = await target.evaluate(describeElement);
+          if (action === "click") {
+            if (info.submits && allowSubmit !== true)
+              return { needsApproval: { name: info.name, url: page.url() } };
+            await target.click({ timeout: 10_000 });
+          } else if (action === "type") {
+            if (info.password)
+              throw new WorkerError(
+                "PASSWORD_FIELD",
+                "Passwords are typed only by login_with, never by browser actions.",
+                403,
+              );
+            if (typeof text !== "string" || text.length > 10_000)
+              throw new WorkerError(
+                "INVALID_ACTION",
+                "Typing needs text of at most 10000 characters.",
+              );
+            await target.fill(text, { timeout: 10_000 });
+          } else if (action === "select") {
+            if (typeof text !== "string" || text.length > 500)
+              throw new WorkerError("INVALID_ACTION", "Selecting needs the option's text.");
+            await target
+              .selectOption({ label: text }, { timeout: 5000 })
+              .catch(() => target.selectOption(text, { timeout: 5000 }));
+          } else
+            throw new WorkerError("INVALID_ACTION", "Action must be click, type, select or press.");
+        }
+        await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+        return snapshot(id);
       }),
     downloads: async (id: string) => {
       const saved = await downloads(id);

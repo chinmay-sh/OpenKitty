@@ -7,8 +7,12 @@ const untrustedReaders = new Set([
   "search_mail",
   "read_mail_thread",
   "search_web",
+  "fetch_web",
   "browse_web",
   "api_request",
+  "login_with",
+  "browser_snapshot",
+  "browser_act",
 ]);
 const isUntrustedReader = (name: string) =>
   untrustedReaders.has(name) || name.includes("computer") || name.startsWith("mcp__");
@@ -23,6 +27,8 @@ const persistentTools = new Set([
   "create_goal",
   "delegate_task",
   "api_request",
+  // Signing in spends a saved password, so injected text must not trigger it either.
+  "login_with",
   "add_mcp_server",
   // Deleting saved state and installing instructions are just as durable.
   "forget_memory",

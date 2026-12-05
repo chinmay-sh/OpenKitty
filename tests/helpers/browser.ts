@@ -13,13 +13,17 @@ import { Files } from "../../apps/server/src/files.ts";
 
 export async function browserFixture(
   t: TestContext,
-  handle: (path: string, body: Record<string, unknown>) => { status?: number; data: unknown },
+  handle: (
+    path: string,
+    body: Record<string, unknown>,
+    method: string,
+  ) => { status?: number; data: unknown },
 ) {
   const server = createServer(async (request, response) => {
     const chunks = [];
     for await (const chunk of request) chunks.push(Buffer.from(chunk));
     const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {};
-    const result = handle(request.url ?? "", body);
+    const result = handle(request.url ?? "", body, request.method ?? "GET");
     response.writeHead(result.status ?? 200, { "content-type": "application/json" });
     response.end(JSON.stringify(result.data));
   });

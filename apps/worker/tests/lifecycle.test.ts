@@ -109,6 +109,14 @@ test("real Chromium cleans failed profiles and restores a saved UUID after worke
             item.name === "openfuse-profile-test" && item.value === "retained",
         ),
     );
+
+    // Cleanup (`closed=1`) never deletes an open session; an explicit delete closes it first.
+    await browser.create(id, `${fixtureOrigin}/page`);
+    await assert.rejects(browser.deleteSession(id, true), { code: "SESSION_ACTIVE" });
+    assert.equal(browser.list()[0]?.status, "active");
+    await browser.deleteSession(id);
+    assert.equal(browser.list().length, 0);
+    assert.equal((await readdir(dataDir)).includes(id), false, "deleted profile is removed");
   } finally {
     try {
       await browser?.close();
@@ -117,6 +125,101 @@ test("real Chromium cleans failed profiles and restores a saved UUID after worke
       for (const sessionId of [id, failedId])
         await rm(join("/tmp", `openfuse-downloads-${sessionId}`), { recursive: true, force: true });
     }
+  }
+});
+
+test("real Chromium fills one- and two-step sign-in forms only on the login's own site", {
+  timeout: 90_000,
+}, async (t) => {
+  const fixture = await createBrowserFixture();
+  t.after(() => fixture.close());
+  const dataDir = await mkdtemp(join(tmpdir(), "openfuse-browser-login-"));
+  const id = randomUUID();
+  const browser = await createBrowserManager({ dataDir }, fixture.createProxy);
+  try {
+    const login = {
+      origins: [fixtureOrigin],
+      username: "kit@example.com",
+      password: "hunter2-secret",
+    };
+    await browser.create(id, `${fixtureOrigin}/login`);
+    assert.equal((await browser.login(id, login)).passwordFieldVisible, false);
+    assert.equal((await browser.read(id)).text, "Welcome kit@example.com ok");
+
+    await browser.navigate(id, `${fixtureOrigin}/login-two`);
+    await browser.login(id, login);
+    assert.equal((await browser.read(id)).text, "Welcome kit@example.com ok");
+
+    await browser.navigate(id, `${fixtureOrigin}/login`);
+    await assert.rejects(browser.login(id, { ...login, origins: ["https://example.com"] }), {
+      code: "ORIGIN_MISMATCH",
+    });
+    await browser.navigate(id, `${fixtureOrigin}/page`);
+    await assert.rejects(browser.login(id, login), { code: "NO_LOGIN_FORM" });
+    assert.deepEqual(fixture.unexpected, []);
+  } finally {
+    await browser.close();
+    await rm(dataDir, { recursive: true, force: true });
+    await rm(join("/tmp", `openfuse-downloads-${id}`), { recursive: true, force: true });
+  }
+});
+
+test("real Chromium lets the agent fill a form but holds submit clicks and password fields", {
+  timeout: 90_000,
+}, async (t) => {
+  const fixture = await createBrowserFixture();
+  t.after(() => fixture.close());
+  const dataDir = await mkdtemp(join(tmpdir(), "openfuse-browser-act-"));
+  const id = randomUUID();
+  const browser = await createBrowserManager({ dataDir }, fixture.createProxy);
+  try {
+    await browser.create(id, `${fixtureOrigin}/form`);
+    const page = await browser.snapshot(id);
+    const ref = (name: string) => {
+      const found = page.elements.find((element) => element.name === name);
+      assert.ok(found, `missing ${name} in ${JSON.stringify(page.elements)}`);
+      return found;
+    };
+    assert.equal(ref("Full name").role, "text");
+    assert.equal(ref("Password").password, true);
+    assert.equal(ref("Password").value, undefined);
+    assert.deepEqual(ref("city").options, ["Paris", "Oslo"]);
+    assert.equal(ref("Send application").submits, true);
+    assert.equal(ref("Read more").submits, undefined);
+
+    await browser.act(id, { action: "type", ref: ref("Full name").ref, text: "Kit" });
+    await browser.act(id, { action: "select", ref: ref("city").ref, text: "Oslo" });
+    await assert.rejects(browser.act(id, { action: "type", ref: ref("Password").ref, text: "x" }), {
+      code: "PASSWORD_FIELD",
+    });
+    await assert.rejects(browser.act(id, { action: "press", text: "Enter" }), {
+      code: "INVALID_ACTION",
+    });
+    const held = await browser.act(id, { action: "click", ref: ref("Send application").ref });
+    assert.deepEqual(held, {
+      needsApproval: { name: "Send application", url: `${fixtureOrigin}/form` },
+    });
+    const sent = await browser.act(id, {
+      action: "click",
+      ref: ref("Send application").ref,
+      allowSubmit: true,
+    });
+    assert.ok("text" in sent);
+    assert.equal(sent.text, "Sent Kit from Oslo");
+    await assert.rejects(browser.act(id, { action: "click", ref: "1" }), { code: "STALE_REF" });
+
+    await browser.navigate(id, `${fixtureOrigin}/form`);
+    const again = await browser.snapshot(id);
+    const link = again.elements.find((element) => element.name === "Read more");
+    const read = await browser.act(id, { action: "click", ref: link?.ref });
+    assert.ok("url" in read);
+    assert.equal(read.url, `${fixtureOrigin}/page`);
+    assert.equal(read.text, fixtureText);
+    assert.deepEqual(fixture.unexpected, []);
+  } finally {
+    await browser.close();
+    await rm(dataDir, { recursive: true, force: true });
+    await rm(join("/tmp", `openfuse-downloads-${id}`), { recursive: true, force: true });
   }
 });
 

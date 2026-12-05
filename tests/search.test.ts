@@ -3,13 +3,13 @@ import { randomUUID } from "node:crypto";
 import { type TestContext, test } from "node:test";
 import { EventType } from "@ag-ui/core";
 import { EventSchemas } from "@ag-ui/core/schemas";
-import { jsonResult } from "./helpers/events.ts";
 import { lastValueFrom, toArray } from "rxjs";
 import { createApp } from "../apps/server/src/app.ts";
 import { createStore } from "../apps/server/src/db.ts";
 import { ConversationAgent } from "../apps/server/src/engine/conversation.ts";
 import { SearchService, searchInstructions } from "../apps/server/src/search.ts";
 import { browserFixture } from "./helpers/browser.ts";
+import { jsonResult } from "./helpers/events.ts";
 import { modelFixture } from "./helpers/model.ts";
 import { searchFixture, searchSource } from "./helpers/search.ts";
 
@@ -317,3 +317,57 @@ for (const enabled of [undefined, false]) {
     assert.deepEqual(await fixture.db.list("local-user", "search-sessions"), []);
   });
 }
+
+test("fetch_web is offered in chat and delegated tasks only when a TinyFish key is set", async (t) => {
+  const previous = process.env.TINYFISH_API_KEY;
+  t.after(() => {
+    if (previous === undefined) delete process.env.TINYFISH_API_KEY;
+    else process.env.TINYFISH_API_KEY = previous;
+  });
+  const { requests } = await modelFixture(t, () => undefined);
+  const fixture = await browserFixture(t, () => {
+    throw new Error("Unexpected browser request");
+  });
+  const config = {
+    ...fixture.config,
+    agentBackend: "model",
+    model: "openai/fixture",
+    webSearchEnabled: true,
+    workerUrl: undefined,
+    workerToken: undefined,
+  } as const;
+  const app = await createApp(fixture.db, config);
+  t.after(() => app.agent.stop());
+  const toolNames = async (threadId: string) => {
+    requests.length = 0;
+    await lastValueFrom(
+      new ConversationAgent(config, app.agent, "local-user")
+        .run({
+          threadId,
+          runId: randomUUID(),
+          messages: [{ id: randomUUID(), role: "user", content: "Read a page" }],
+          tools: [],
+          context: [],
+          state: {},
+        })
+        .pipe(toArray()),
+    );
+    await app.agent.createTask("local-user", { prompt: "Read a page", kind: "agent" });
+    await app.agent.worker.tick();
+    return requests.map(({ body }) =>
+      (JSON.parse(body).tools as { name: string }[]).map((tool) => tool.name),
+    );
+  };
+  delete process.env.TINYFISH_API_KEY;
+  for (const names of await toolNames("no-key")) {
+    assert.ok(names.includes("search_web"));
+    assert.ok(!names.includes("fetch_web"));
+  }
+  process.env.TINYFISH_API_KEY = "tf-key";
+  const withKey = await toolNames("with-key");
+  assert.ok(withKey.length >= 2, "both chat and the delegated task called the model");
+  for (const names of withKey) {
+    assert.ok(names.includes("search_web"));
+    assert.ok(names.includes("fetch_web"));
+  }
+});

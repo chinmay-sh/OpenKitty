@@ -116,6 +116,17 @@ export class TaskWorker {
               { status: "expired" },
             );
           else if (action && ["awaiting_review", "executing"].includes(action.status)) continue;
+          // A task paused on a sign-in or submit click waits until the owner decides or it expires.
+          const approvalRequestId = record.value.state?.approvalRequestId;
+          if (!record.value.actionId && typeof approvalRequestId === "string") {
+            const login = await this.db.get<{ status: string; expiresAt: string }>(
+              record.owner,
+              "login-requests",
+              approvalRequestId,
+            );
+            if (login?.status === "awaiting_review" && Date.parse(login.expiresAt) > this.now())
+              continue;
+          }
         }
         eligible.push(record);
       }

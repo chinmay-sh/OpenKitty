@@ -32,6 +32,7 @@ import type { Store } from "../db.ts";
 import { AppError } from "../errors.ts";
 import type { Files } from "../files.ts";
 import { backgroundFailure } from "../log.ts";
+import { Logins } from "../logins.ts";
 import { McpService } from "../mcp.ts";
 import { SearchService } from "../search.ts";
 import { SkillsService } from "../skills.ts";
@@ -60,11 +61,13 @@ export class AgentService {
   readonly search: SearchService;
   readonly usage: Usage;
   readonly vault: Vault;
+  readonly logins: Logins;
   readonly mcp: McpService;
   readonly skills: SkillsService;
   readonly artifacts: ChatArtifacts;
   private maintenance?: ReturnType<typeof setInterval>;
   private refreshing = false;
+  private browsersPrunedAt = 0;
   constructor(
     readonly db: Store,
     readonly config: Config,
@@ -77,6 +80,7 @@ export class AgentService {
     this.search = new SearchService(db);
     this.usage = new Usage(db);
     this.vault = new Vault(db, config.encryptionKey);
+    this.logins = new Logins(db, config.encryptionKey, config.bitwardenUrl);
     this.mcp = new McpService(db, config.encryptionKey);
     this.skills = new SkillsService(db);
     this.artifacts = new ChatArtifacts(db);
@@ -103,6 +107,10 @@ export class AgentService {
     if (this.refreshing) return;
     this.refreshing = true;
     try {
+      if (Date.now() - this.browsersPrunedAt > 3_600_000) {
+        this.browsersPrunedAt = Date.now();
+        await this.browser.prune().catch((error) => backgroundFailure("browser cleanup", error));
+      }
       // Recover publications if the process exited after committing an outcome.
       for (const { owner, value } of await this.db.scan<AgentTask>("tasks"))
         await this.publishOutcome(owner, value);
@@ -973,7 +981,8 @@ export class AgentService {
         task.id,
         `input:${task.id}:${hash(task.question ?? "")}`,
       );
-    } else if (task.status === "waiting_approval") {
+    } else if (task.status === "waiting_approval" && task.actionId) {
+      // A pending sign-in sends its own notification when it is requested.
       await this.notify(
         owner,
         "Ready for your review",

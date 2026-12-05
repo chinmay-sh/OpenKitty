@@ -51,6 +51,10 @@ export interface Config {
   googleRedirectUri: string;
   workerUrl?: string;
   workerToken?: string;
+  /** Bitwarden CLI local API (`bw serve`), read for website logins. */
+  bitwardenUrl?: string;
+  /** Closed browser sessions unused this many days are deleted; 0 keeps them. Default 14. */
+  browserRetentionDays?: number;
   taskWorkerEnabled?: boolean;
   webSearchEnabled?: boolean;
   computerEnabled?: boolean;
@@ -139,6 +143,9 @@ export function readConfig(): Config {
   const computerInternet = process.env.COMPUTER_INTERNET?.trim() || "off";
   if (computerInternet !== "off" && computerInternet !== "allowlist" && computerInternet !== "full")
     throw new Error("COMPUTER_INTERNET must be off, allowlist or full");
+  const browserRetentionDays = Number(process.env.BROWSER_SESSION_RETENTION_DAYS?.trim() || 14);
+  if (!Number.isInteger(browserRetentionDays) || browserRetentionDays < 0)
+    throw new Error("BROWSER_SESSION_RETENTION_DAYS must be a whole number of days (0 keeps them)");
   const e2bApiKey = process.env.E2B_API_KEY?.trim();
   if (process.env.COMPUTER_ENABLED === "true" && computerProvider === "e2b-desktop") {
     if (!e2bApiKey)
@@ -173,6 +180,8 @@ export function readConfig(): Config {
     googleRedirectUri: `${publicUrl}/api/google/callback`,
     workerUrl: browserWorkerUrl(process.env.BROWSER_WORKER_URL),
     workerToken: process.env.WORKER_TOKEN,
+    bitwardenUrl: process.env.BITWARDEN_SERVE_URL?.trim() || undefined,
+    browserRetentionDays,
     taskWorkerEnabled: process.env.TASK_WORKER_ENABLED !== "false",
     webSearchEnabled: process.env.WEB_SEARCH_ENABLED !== "false",
     computerEnabled: process.env.COMPUTER_ENABLED === "true",

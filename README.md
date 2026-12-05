@@ -101,7 +101,7 @@ Everything is optional and goes in `.env` (the full list with comments is in [`.
 | `GEMINI_LIVE_API_KEY` | Real-time voice typing through Gemini Live (otherwise the phone's recognizer types live, with an optional server pass for accuracy). Pick the engine in **Settings & security**. |
 | `OPENKITTY_DAILY_LIMIT` | Daily usage budget in units (default 2000, `0` = off). |
 | `OPENKITTY_BIND`, `OPENKITTY_PORT` | Where the server listens on your machine (default `127.0.0.1:8787`). |
-| `TINYFISH_API_KEY` | Web search through TinyFish instead of Parallel. |
+| `TINYFISH_API_KEY` | Web search through TinyFish instead of Parallel, plus a `fetch_web` tool that reads full pages (TinyFish Fetch). Only TinyFish's search and fetch APIs are used. |
 | `OPENAI_BASE_URL`, `OPENAI_CHAT_COMPLETIONS=true` | Use any OpenAI-compatible endpoint (OpenRouter, LiteLLM, your own proxy), e.g. `MODEL=openai/google/gemini-4-hydrogen`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Connect Gmail and Calendar (see below). |
 
@@ -119,7 +119,7 @@ Google credentials are encrypted at rest with the server's encryption key.
 <details>
 <summary><b>Web search and privacy</b></summary>
 
-Web search is on by default. Set `TINYFISH_API_KEY` to use [TinyFish Search](https://docs.tinyfish.ai/search-api) (free up to 12,000 searches a day); otherwise it uses [Parallel's free, keyless Search MCP](https://docs.parallel.ai/integrations/mcp/search-mcp). Search sends model-generated queries and context (which may include parts of your conversation) plus a random per-chat session id to Parallel; see their [privacy policy](https://parallel.ai/privacy-policy). Turn it off with `WEB_SEARCH_ENABLED=false`.
+Web search is on by default. Set `TINYFISH_API_KEY` to use [TinyFish Search](https://docs.tinyfish.ai/tinysearch/api/search) (free up to 12,000 searches a day) and give the agent a `fetch_web` tool backed by [TinyFish Fetch](https://docs.tinyfish.ai/tinyfetch/reference) (free up to 1,000 URLs a day); otherwise it uses [Parallel's free, keyless Search MCP](https://docs.parallel.ai/integrations/mcp/search-mcp). Search sends model-generated queries and context (which may include parts of your conversation) plus a random per-chat session id to Parallel; see their [privacy policy](https://parallel.ai/privacy-policy). Turn it off with `WEB_SEARCH_ENABLED=false`.
 </details>
 
 ## 🧩 Optional services
@@ -137,6 +137,8 @@ Enable any combination with `--profile`:
 ```bash
 docker compose --profile browser --profile computer up -d
 ```
+
+**Browser sessions.** Each chat gets its own browser session (cookies and profile). Open sessions close after 30 idle minutes and reopen at the last page. Closed sessions unused for `BROWSER_SESSION_RETENTION_DAYS` (default 14; `0` keeps them) are deleted, and deleting a chat deletes its session. When the worker's 20 saved profiles are full, the least recently used closed session is deleted to make room. Open sessions and sessions an unfinished task uses are never deleted automatically. To delete one yourself: `DELETE /api/browsers/:id` closes it if open, then deletes its profile and record (`409` while a task uses it).
 
 
 ## 🏗️ How it fits together

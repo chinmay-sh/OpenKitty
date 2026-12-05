@@ -51,7 +51,8 @@ export async function createWorkerServer(
       response.end(JSON.stringify(body));
     };
     try {
-      const pathname = new URL(request.url ?? "/", "http://worker").pathname;
+      const url = new URL(request.url ?? "/", "http://worker");
+      const pathname = url.pathname;
       if (request.method === "GET" && pathname === "/health") {
         json(200, { status: "ok" });
         return;
@@ -70,8 +71,14 @@ export async function createWorkerServer(
         json(201, await browser.create(validateSessionId(body.id), requiredUrl(body)));
         return;
       }
+      const deleting = /^\/sessions\/([^/]+)$/.exec(pathname);
+      if (deleting && request.method === "DELETE") {
+        const closed = url.searchParams.get("closed") === "1";
+        json(200, await browser.deleteSession(validateSessionId(deleting[1]), closed));
+        return;
+      }
       const match =
-        /^\/sessions\/([^/]+)\/(navigate|close|screenshot|read|input|downloads)(?:\/([^/]+))?$/.exec(
+        /^\/sessions\/([^/]+)\/(navigate|close|screenshot|read|input|login|snapshot|act|downloads)(?:\/([^/]+))?$/.exec(
           pathname,
         );
       if (!match) throw new WorkerError("NOT_FOUND", "Worker endpoint not found.", 404);
@@ -84,6 +91,12 @@ export async function createWorkerServer(
         json(200, await browser.closeSession(id));
       else if (action === "input" && !downloadId && request.method === "POST")
         json(200, await browser.input(id, await readBody(request)));
+      else if (action === "login" && !downloadId && request.method === "POST")
+        json(200, await browser.login(id, await readBody(request)));
+      else if (action === "snapshot" && !downloadId && request.method === "GET")
+        json(200, await browser.snapshot(id));
+      else if (action === "act" && !downloadId && request.method === "POST")
+        json(200, await browser.act(id, await readBody(request)));
       else if (action === "read" && !downloadId && request.method === "GET")
         json(200, await browser.read(id));
       else if (action === "screenshot" && !downloadId && request.method === "GET") {

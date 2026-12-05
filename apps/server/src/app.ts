@@ -256,6 +256,70 @@ export async function createApp(
     await agent.vault.remove(c.get("owner"), c.req.param("id"));
     return c.json({ ok: true });
   });
+  app.get("/api/logins", async (c) => {
+    const owner = c.get("owner");
+    return c.json({
+      ...(await agent.logins.list(owner)),
+      ...(await agent.logins.settings(owner)),
+      submitSites: await agent.logins.submitSites(owner),
+    });
+  });
+  app.post("/api/logins", async (c) => {
+    const body = z
+      .object({
+        label: z.string().trim().min(1).max(80),
+        site: z.string().trim().min(1).max(2048),
+        confirmedHost: z.string().trim().min(1).max(253),
+        username: z.string().max(1000),
+        password: z.string().min(1).max(1000),
+      })
+      .parse(await c.req.json());
+    return c.json(await agent.logins.add(c.get("owner"), body), 201);
+  });
+  app.put("/api/logins/settings", async (c) => {
+    const body = z
+      .object({
+        alwaysAllowAll: z.boolean().optional(),
+        alwaysAllowSubmits: z.boolean().optional(),
+      })
+      .parse(await c.req.json());
+    return c.json(await agent.logins.setSettings(c.get("owner"), body));
+  });
+  app.put("/api/logins/submit-sites", async (c) => {
+    const body = z
+      .object({ origin: z.url().max(2048), alwaysAllow: z.boolean() })
+      .parse(await c.req.json());
+    return c.json(await agent.logins.setSubmitSite(c.get("owner"), body.origin, body.alwaysAllow));
+  });
+  app.get("/api/logins/requests", async (c) =>
+    c.json({ requests: await agent.logins.requests(c.get("owner")) }),
+  );
+  app.post("/api/logins/requests/:id/decide", async (c) => {
+    const body = z
+      .object({
+        decision: z.enum(["approve", "deny"]),
+        always: z.enum(["site", "all"]).optional(),
+      })
+      .parse(await c.req.json());
+    return c.json(
+      await agent.logins.decide(c.get("owner"), c.req.param("id"), body.decision, body.always),
+    );
+  });
+  app.patch("/api/logins/:id", async (c) => {
+    const body = z
+      .object({
+        label: z.string().trim().min(1).max(80).optional(),
+        username: z.string().max(1000).optional(),
+        password: z.string().min(1).max(1000).optional(),
+        alwaysAllow: z.boolean().optional(),
+      })
+      .parse(await c.req.json());
+    return c.json(await agent.logins.update(c.get("owner"), c.req.param("id"), body));
+  });
+  app.delete("/api/logins/:id", async (c) => {
+    await agent.logins.remove(c.get("owner"), c.req.param("id"));
+    return c.json({ ok: true });
+  });
   app.get("/api/mcp", async (c) => c.json({ servers: await agent.mcp.list(c.get("owner")) }));
   app.post("/api/mcp", async (c) => {
     const body = z
@@ -466,6 +530,7 @@ export async function createApp(
     if (!thread) throw new AppError("Thread not found", 404);
     if (thread.isMain) throw new AppError("The main conversation cannot be deleted", 409);
     await runner.deleteThread(id);
+    await browser.forgetThread(c.get("owner"), id);
     await db.remove(c.get("owner"), "threads", id);
     return c.json({ ok: true });
   });
@@ -533,6 +598,9 @@ export async function createApp(
     const owner = c.get("owner");
     return c.json(browser.decorate(owner, await browser.get(owner, c.req.param("id"))));
   });
+  app.delete("/api/browsers/:id", async (c) =>
+    c.json(await browser.remove(c.get("owner"), c.req.param("id"))),
+  );
   app.post("/api/browsers/:id/navigate", async (c) => {
     const body = z.object({ url: z.url().max(4096) }).parse(await c.req.json());
     return c.json(await browser.navigate(c.get("owner"), c.req.param("id"), body.url));

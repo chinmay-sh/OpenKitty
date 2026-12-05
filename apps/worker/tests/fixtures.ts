@@ -44,6 +44,12 @@ export async function createBrowserFixture(options: { host?: string; port?: numb
       body = `<script>localStorage.setItem("openfuse-profile-test", "retained");</script>`;
     else if (path === "/state")
       body = `<script>document.body.textContent = localStorage.getItem("openfuse-profile-test") ?? "missing";</script>`;
+    else if (path === "/login")
+      body = `<form id="f"><input name="username"><input type="password" name="pw"><button>Sign in</button></form><script>f.onsubmit = (e) => { e.preventDefault(); document.body.textContent = "Welcome " + f.username.value + (f.pw.value === "hunter2-secret" ? " ok" : " bad"); };</script>`;
+    else if (path === "/login-two")
+      body = `<form id="f"><input type="email" name="email"></form><script>f.onsubmit = (e) => { e.preventDefault(); const user = f.email.value; f.innerHTML = '<input type="password" name="pw">'; f.onsubmit = (e) => { e.preventDefault(); document.body.textContent = "Welcome " + user + (f.pw.value === "hunter2-secret" ? " ok" : " bad"); }; };</script>`;
+    else if (path === "/form")
+      body = `<form id="f"><label>Full name <input name="name"></label><input type="password" name="pw" aria-label="Password"><select name="city"><option>Paris</option><option>Oslo</option></select><a href="/page">Read more</a><button>Send application</button></form><script>f.onsubmit = (e) => { e.preventDefault(); document.body.textContent = "Sent " + f.name.value + " from " + f.city.value; };</script>`;
     else if (path === "/favicon.ico") {
       response.writeHead(204);
       response.end();

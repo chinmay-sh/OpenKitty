@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { tinyfishSearch } from "../apps/server/src/search.ts";
+import { tinyfishFetch, tinyfishSearch } from "../apps/server/src/search.ts";
 
 const args = {
   objective: "Find Node.js release info",
@@ -54,4 +54,61 @@ test("TinyFish errors are explained without leaking the key", async (t) => {
     assert.doesNotMatch(error.message, /tf-secret/);
     return true;
   });
+});
+
+test("TinyFish fetch posts the URLs, bounds page text and reports per-URL failures", async (t) => {
+  const calls: { url: string; key: string | null; body: unknown }[] = [];
+  t.mock.method(globalThis, "fetch", async (input: string | URL, init?: RequestInit) => {
+    calls.push({
+      url: String(input),
+      key: new Headers(init?.headers).get("x-api-key"),
+      body: JSON.parse(String(init?.body)),
+    });
+    return Response.json({
+      results: [
+        {
+          url: "https://a.example/",
+          final_url: "https://a.example/home",
+          title: "A",
+          text: "x".repeat(29990),
+        },
+        { url: "https://b.example/", final_url: null, title: null, text: "y".repeat(50) },
+        { bogus: true },
+      ],
+      errors: [{ url: "https://c.example/", error: "bot_blocked" }],
+    });
+  });
+  const result = await tinyfishFetch("tf-key", {
+    urls: ["https://a.example/", "https://b.example/", "https://c.example/"],
+  });
+  assert.deepEqual(calls, [
+    {
+      url: "https://api.fetch.tinyfish.ai",
+      key: "tf-key",
+      body: {
+        urls: ["https://a.example/", "https://b.example/", "https://c.example/"],
+        format: "markdown",
+      },
+    },
+  ]);
+  assert.equal(result.results[0].final_url, "https://a.example/home");
+  assert.equal(result.results[1].final_url, "https://b.example/");
+  assert.equal(result.results[1].text.length, 10);
+  assert.equal(result.truncated, true);
+  assert.deepEqual(result.errors, [
+    { url: "https://c.example/", error: "bot_blocked", status: null },
+  ]);
+  await assert.rejects(tinyfishFetch("tf-key", { urls: ["file:///etc/passwd"] }));
+});
+
+test("TinyFish fetch explains a spent allowance without leaking the key", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => new Response("tf-secret", { status: 402 }));
+  await assert.rejects(
+    tinyfishFetch("tf-secret", { urls: ["https://a.example/"] }),
+    (error: Error) => {
+      assert.match(error.message, /daily allowance/);
+      assert.doesNotMatch(error.message, /tf-secret/);
+      return true;
+    },
+  );
 });

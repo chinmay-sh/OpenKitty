@@ -26,9 +26,14 @@ test("resolveClientKey ignores forwarding headers unless trustProxy is enabled",
   });
   assert.equal(untrustedA, untrustedB, "spoofed X-Forwarded-For must not change the bucket");
 
-  const trustedA = resolveClientKey({ trustProxy: true, forwardedFor: "1.2.3.4, 10.0.0.1" });
-  const trustedB = resolveClientKey({ trustProxy: true, forwardedFor: "5.6.7.8, 10.0.0.1" });
-  assert.notEqual(trustedA, trustedB, "a trusted proxy header should pick the first (client) hop");
+  const trustedA = resolveClientKey({ trustProxy: true, forwardedFor: "1.2.3.4" });
+  const trustedB = resolveClientKey({ trustProxy: true, forwardedFor: "5.6.7.8" });
+  assert.notEqual(trustedA, trustedB, "different clients behind the proxy get their own buckets");
+  // A caller can send its own X-Forwarded-For; the proxy appends the real address after it.
+  const forgedA = resolveClientKey({ trustProxy: true, forwardedFor: "1.1.1.1, 203.0.113.9" });
+  const forgedB = resolveClientKey({ trustProxy: true, forwardedFor: "2.2.2.2, 203.0.113.9" });
+  assert.equal(forgedA, forgedB, "forged leading entries must not mint new buckets");
+  assert.equal(forgedA, "proxy:203.0.113.9");
 
   assert.equal(resolveClientKey({ trustProxy: true, realIp: "1.2.3.4" }), "proxy:1.2.3.4");
 });

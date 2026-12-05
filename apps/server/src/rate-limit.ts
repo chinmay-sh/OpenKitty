@@ -52,7 +52,9 @@ export function resolveClientKey(input: {
   connectionAddress?: string;
 }): string {
   if (input.trustProxy) {
-    const forwarded = input.forwardedFor?.split(",")[0]?.trim();
+    // The trusted proxy (Cloudflare, Caddy, Tailscale serve) appends the address it saw, so the
+    // last entry is the real client; earlier entries come from the caller and can be forged.
+    const forwarded = input.forwardedFor?.split(",").at(-1)?.trim();
     if (forwarded) return `proxy:${forwarded}`;
     if (input.realIp) return `proxy:${input.realIp}`;
   }

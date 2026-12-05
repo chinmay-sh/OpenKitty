@@ -304,10 +304,10 @@ export function SegmentedControl<T extends string>({
     const next = options.findIndex((o) => o.value === value);
     if (next >= 0) progress.value = withSpring(next, { damping: 20, stiffness: 260 });
   }, [options, value, progress]);
-  // The thumb spans one segment (inset like the labels); translating by 100/count % of its own
-  // width moves it exactly one segment over.
+  // The thumb is one segment wide inside a track inset like the labels; translating it by 100% of
+  // its own width moves it exactly one segment over.
   const thumbStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: `${progress.value * (100 / count)}%` }],
+    transform: [{ translateX: `${progress.value * 100}%` }],
   }));
   return (
     <View
@@ -315,10 +315,12 @@ export function SegmentedControl<T extends string>({
       accessibilityLabel={label}
       className="flex-row rounded-[14px] bg-muted p-1"
     >
-      <Animated.View
-        style={thumbStyle}
-        className="absolute top-1 bottom-1 left-1 right-1 rounded-[10px] border border-border bg-card"
-      />
+      <View pointerEvents="none" className="absolute top-1 bottom-1 left-1 right-1">
+        <Animated.View
+          style={[{ width: `${100 / count}%` }, thumbStyle]}
+          className="h-full rounded-[10px] border border-border bg-card"
+        />
+      </View>
       {options.map((option) => {
         const checked = option.value === value;
         return (

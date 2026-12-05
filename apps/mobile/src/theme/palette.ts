@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { useColorScheme } from "react-native";
 
 /**
@@ -34,16 +35,30 @@ export const palette = {
 };
 export type Palette = typeof palette.light;
 
-/**
- * The app's theme setting. shortcut: light only while old screens (hard-coded light colours) are
- * still in the app; switch to "system" once every screen draws with the theme tokens.
- */
-export const THEME_MODE: "light" | "dark" | "system" = "light";
+export type ThemeMode = "light" | "dark" | "system";
+let mode: ThemeMode = "system";
+const listeners = new Set<() => void>();
+/** The app's theme setting (You -> Appearance); "system" follows the phone. */
+export function setThemeMode(next: ThemeMode) {
+  if (next === mode) return;
+  mode = next;
+  for (const listener of listeners) listener();
+}
+export function useThemeMode() {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => mode,
+    () => mode,
+  );
+}
 
 export function usePalette(): Palette & { dark: boolean } {
   const system = useColorScheme();
-  // Follow the app's setting, not the raw system one: on web the system can be dark while the
-  // CSS tokens are pinned to light.
-  const dark = (THEME_MODE === "system" ? system : THEME_MODE) === "dark";
+  // Follow the app's setting, not only the raw system one, so "Light" or "Dark" in Appearance wins.
+  const setting = useThemeMode();
+  const dark = (setting === "system" ? system : setting) === "dark";
   return { ...(dark ? palette.dark : palette.light), dark };
 }

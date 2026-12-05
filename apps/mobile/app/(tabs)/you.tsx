@@ -121,11 +121,7 @@ export default function YouTab() {
             onPress={() => router.push("/settings/devices")}
           />
         </Section>
-        <Section
-          title="Preferences"
-          delay={280}
-          footer="Dark mode arrives as screens move to the new design."
-        >
+        <Section title="Preferences" delay={280}>
           <LinkRow
             icon={Mic}
             tint={tints.teal}

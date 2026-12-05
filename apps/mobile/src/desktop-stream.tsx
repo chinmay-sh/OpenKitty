@@ -1,8 +1,9 @@
 import { ExternalLink } from "lucide-react-native";
 import { memo, useEffect, useState } from "react";
-import { ActivityIndicator, AppState, Linking, Platform, View } from "react-native";
+import { ActivityIndicator, AppState, Linking, Platform, Pressable, View } from "react-native";
+import { Text } from "@/components/ui/text";
+import { usePalette } from "@/src/theme/palette";
 import BrowserConsole from "./BrowserConsole";
-import { Button, colors, ErrorNotice } from "./ui";
 import { useWorkspace } from "./workspace";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -74,6 +75,7 @@ export const DesktopStream = memo(function DesktopStream({
 }) {
   const embedded = embed && Platform.OS === "web";
   const { api } = useWorkspace();
+  const c = usePalette();
   const { url, error, setError } = useDesktopStream(running && embedded);
   const [opening, setOpening] = useState(false);
   async function open() {
@@ -90,21 +92,39 @@ export const DesktopStream = memo(function DesktopStream({
     }
   }
   return (
-    <View style={{ gap: 12 }}>
-      <ErrorNotice error={error} />
-      {embedded && !url && !error && <ActivityIndicator color={colors.blueDark} />}
+    <View className="gap-3">
+      {!!error && (
+        <Text accessibilityRole="alert" className="text-sm text-destructive">
+          {error}
+        </Text>
+      )}
+      {embedded && !url && !error && <ActivityIndicator color={c.primary} />}
       {!!url && embed && Platform.OS === "web" && (
-        <BrowserConsole url={url} title="Computer desktop" sandboxed />
+        <View className="overflow-hidden rounded-2xl border border-border bg-muted">
+          <BrowserConsole url={url} title="Computer desktop" sandboxed />
+        </View>
       )}
       {running && (!embedded || !!url) && (
-        <Button
-          icon={ExternalLink}
-          primary={Platform.OS !== "web"}
+        <Pressable
+          accessibilityRole="button"
           disabled={opening}
           onPress={() => void open()}
+          className={`min-h-12 flex-row items-center justify-center gap-2 rounded-xl px-4 active:opacity-80 ${
+            Platform.OS !== "web" ? "bg-primary" : "bg-muted"
+          } ${opening ? "opacity-50" : ""}`}
         >
-          {opening ? "Opening…" : "Open desktop"}
-        </Button>
+          <ExternalLink
+            size={18}
+            color={Platform.OS !== "web" ? c.primaryForeground : c.foreground}
+          />
+          <Text
+            className={`text-sm font-semibold ${
+              Platform.OS !== "web" ? "text-primary-foreground" : "text-foreground"
+            }`}
+          >
+            {opening ? "Opening…" : "Open desktop"}
+          </Text>
+        </Pressable>
       )}
     </View>
   );

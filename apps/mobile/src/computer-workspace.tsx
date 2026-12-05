@@ -13,7 +13,19 @@ import {
   Upload,
 } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, AppState, Platform, Text, View } from "react-native";
+import type { LucideIcon } from "lucide-react-native";
+import type { ReactNode } from "react";
+import {
+  ActivityIndicator,
+  AppState,
+  Platform,
+  Pressable,
+  TextInput,
+  type TextInputProps,
+  View,
+} from "react-native";
+import { Text } from "@/components/ui/text";
+import { usePalette } from "@/src/theme/palette";
 import type { Artifact } from "../../../packages/domain/src";
 import type {
   ComputerCommand,
@@ -22,11 +34,137 @@ import type {
 } from "../../../packages/domain/src/computer";
 import { useComputerDraft } from "./computer-drafts";
 import { DesktopStream } from "./desktop-stream";
-import { Button, Card, colors, Empty, ErrorNotice, Field, LinkRow, s, timeLabel } from "./ui";
+import { timeLabel } from "./ui";
 import { useWorkspace } from "./workspace";
 
-const mono = Platform.OS === "ios" ? "Menlo" : "monospace";
+const mono = Platform.select({ android: "monospace", ios: "Menlo", default: "monospace" });
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+function Btn({
+  children,
+  icon: Icon,
+  primary,
+  small,
+  busy,
+  disabled,
+  onPress,
+}: {
+  children: ReactNode;
+  icon?: LucideIcon;
+  primary?: boolean;
+  small?: boolean;
+  busy?: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  const c = usePalette();
+  const off = disabled || busy;
+  const color = primary ? c.primaryForeground : c.foreground;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!off, busy: !!busy }}
+      disabled={off}
+      onPress={onPress}
+      className={`flex-row items-center justify-center gap-2 rounded-xl px-4 active:opacity-80 ${
+        primary ? "bg-primary" : "bg-muted"
+      } ${small ? "min-h-11" : "min-h-12"} ${off ? "opacity-50" : ""}`}
+    >
+      {busy ? (
+        <ActivityIndicator size="small" color={color} />
+      ) : (
+        Icon && <Icon size={18} color={color} />
+      )}
+      <Text
+        className={`text-sm font-semibold ${primary ? "text-primary-foreground" : "text-foreground"}`}
+      >
+        {children}
+      </Text>
+    </Pressable>
+  );
+}
+
+function Field({
+  label,
+  mono: useMono,
+  tall,
+  ...props
+}: TextInputProps & { label: string; mono?: boolean; tall?: number }) {
+  const c = usePalette();
+  return (
+    <View className="gap-1.5">
+      <Text className="text-xs font-medium text-muted-foreground">{label}</Text>
+      <TextInput
+        accessibilityLabel={label}
+        placeholderTextColor={c.mutedForeground}
+        className={`rounded-xl border border-input bg-card px-3.5 text-foreground ${
+          props.multiline ? "py-3" : "h-12"
+        }`}
+        style={[
+          useMono ? { fontFamily: mono } : null,
+          tall ? { minHeight: tall, textAlignVertical: "top" } : null,
+        ]}
+        {...props}
+      />
+    </View>
+  );
+}
+
+function ErrorText({ error }: { error: string }) {
+  return error ? (
+    <Text accessibilityRole="alert" className="text-sm text-destructive">
+      {error}
+    </Text>
+  ) : null;
+}
+
+function EmptyState({
+  icon: Icon,
+  title,
+  detail,
+}: {
+  icon: LucideIcon;
+  title: string;
+  detail: string;
+}) {
+  const c = usePalette();
+  return (
+    <View className="items-center gap-2 rounded-2xl bg-muted p-6">
+      <Icon size={26} color={c.mutedForeground} />
+      <Text className="text-center text-[15px] font-semibold text-foreground">{title}</Text>
+      <Text className="text-center text-sm text-muted-foreground">{detail}</Text>
+    </View>
+  );
+}
+
+function Row({
+  icon: Icon,
+  title,
+  detail,
+  onPress,
+}: {
+  icon: LucideIcon;
+  title: string;
+  detail?: string;
+  onPress: () => void;
+}) {
+  const c = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      className="min-h-12 flex-row items-center gap-3 rounded-xl border border-border bg-card px-3.5 py-2.5 active:opacity-80"
+    >
+      <Icon size={20} color={c.mutedForeground} />
+      <View className="flex-1">
+        <Text numberOfLines={1} className="text-[15px] text-foreground">
+          {title}
+        </Text>
+        {!!detail && <Text className="text-xs text-muted-foreground">{detail}</Text>}
+      </View>
+    </Pressable>
+  );
+}
 
 export function LinuxWorkspace({
   tab,
@@ -36,6 +174,7 @@ export function LinuxWorkspace({
   onSnapshot?: (snapshot: ComputerSnapshot) => void;
 }) {
   const { api } = useWorkspace();
+  const c = usePalette();
   const [snapshot, setSnapshot] = useState<ComputerSnapshot>();
   const [error, setError] = useState("");
   const [connectionError, setConnectionError] = useState("");
@@ -150,14 +289,20 @@ export function LinuxWorkspace({
   }, [snapshot, onSnapshot]);
   const running = snapshot?.status === "running";
   const commandRunning = executing || snapshot?.commands.some((item) => item.status === "running");
+  const retryRefresh = () =>
+    void refresh()
+      .then(() => setError(""))
+      .catch((e) => setError(message(e)));
   return (
-    <View style={{ gap: 16 }}>
-      <Card style={{ backgroundColor: colors.sky, gap: 12 }}>
-        <View style={[s.row, { gap: 12 }]}>
-          <Terminal size={24} color={colors.blueDark} />
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text style={s.heading}>Your Linux workspace</Text>
-            <Text style={s.muted}>
+    <View className="gap-4">
+      <View className="gap-3 rounded-2xl border border-border bg-card p-4">
+        <View className="flex-row items-center gap-3">
+          <View className="h-10 w-10 items-center justify-center rounded-xl bg-accent">
+            <Terminal size={20} color={c.primary} />
+          </View>
+          <View className="flex-1 gap-0.5">
+            <Text className="text-base font-semibold text-foreground">Your Linux workspace</Text>
+            <Text className="text-sm text-muted-foreground">
               {running
                 ? "Running · files persist when stopped"
                 : snapshot?.status === "stopped"
@@ -169,61 +314,44 @@ export function LinuxWorkspace({
                       : "Connecting…"}
             </Text>
           </View>
-          {!snapshot && !error && <ActivityIndicator color={colors.blueDark} />}
+          {!snapshot && !error && <ActivityIndicator color={c.primary} />}
         </View>
-        {!!snapshot?.message && <Text style={s.small}>{snapshot.message}</Text>}
+        {!!snapshot?.message && (
+          <Text className="text-xs text-muted-foreground">{snapshot.message}</Text>
+        )}
         {snapshot?.enabled && (
-          <View style={[s.row, { gap: 8, flexWrap: "wrap" }]}>
+          <View className="flex-row flex-wrap gap-2">
             {running ? (
-              <Button icon={Power} busy={busy} onPress={() => void control("stop")}>
+              <Btn icon={Power} busy={busy} onPress={() => void control("stop")}>
                 Stop computer
-              </Button>
+              </Btn>
             ) : (
-              <Button primary icon={Play} busy={busy} onPress={() => void control("start")}>
+              <Btn primary icon={Play} busy={busy} onPress={() => void control("start")}>
                 Start computer
-              </Button>
+              </Btn>
             )}
-            <Button
-              icon={RefreshCw}
-              disabled={busy}
-              onPress={() =>
-                void refresh()
-                  .then(() => setError(""))
-                  .catch((e) => setError(message(e)))
-              }
-            >
+            <Btn icon={RefreshCw} disabled={busy} onPress={retryRefresh}>
               Refresh
-            </Button>
+            </Btn>
           </View>
         )}
-      </Card>
-      <ErrorNotice error={error || connectionError} />
+      </View>
+      <ErrorText error={error || connectionError} />
       {!snapshot && (error || connectionError) && (
-        <Button
-          onPress={() =>
-            void refresh()
-              .then(() => setError(""))
-              .catch((e) => setError(message(e)))
-          }
-        >
-          Retry connection
-        </Button>
+        <Btn onPress={retryRefresh}>Retry connection</Btn>
       )}
       {snapshot?.enabled && (
         <>
           <View style={{ display: tab === "Terminal" ? "flex" : "none", gap: 16 }}>
             {editingCommand || command.length > 0 || snapshot.commands.length === 0 ? (
-              <View style={{ borderRadius: 22, backgroundColor: "#F1F3F4", padding: 18, gap: 8 }}>
-                <Text style={{ color: colors.muted, fontSize: 12, fontFamily: mono }}>
-                  TERMINAL
-                </Text>
+              <View className="gap-3 rounded-2xl border border-border bg-card p-4">
                 <Field
                   label="Working directory"
                   value={cwd}
                   onChangeText={setCwd}
                   autoCapitalize="none"
                   autoCorrect={false}
-                  style={{ fontFamily: mono }}
+                  mono
                 />
                 <Field
                   label="Command"
@@ -237,19 +365,20 @@ export function LinuxWorkspace({
                   spellCheck={false}
                   smartInsertDelete={false}
                   keyboardType="ascii-capable"
-                  style={{ fontFamily: mono, minHeight: 80 }}
+                  mono
+                  tall={80}
                 />
                 {/[‘’“”]/.test(command) && (
-                  <Button
+                  <Btn
                     small
                     onPress={() =>
                       setCommand((text) => text.replace(/[‘’]/g, "'").replace(/[“”]/g, '"'))
                     }
                   >
                     Use straight quotes
-                  </Button>
+                  </Btn>
                 )}
-                <Button
+                <Btn
                   primary
                   icon={Play}
                   busy={!!commandRunning}
@@ -257,8 +386,8 @@ export function LinuxWorkspace({
                   onPress={() => void run()}
                 >
                   Run command
-                </Button>
-                <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 18 }}>
+                </Btn>
+                <Text className="text-xs leading-[18px] text-muted-foreground">
                   {snapshot.network === "enabled"
                     ? snapshot.provider === "e2b-desktop"
                       ? "Runs on your computer with internet access. Start GUI apps with >/dev/null 2>&1 & to open them on the Desktop tab."
@@ -269,22 +398,22 @@ export function LinuxWorkspace({
                 </Text>
               </View>
             ) : (
-              <Button
+              <Btn
                 primary
                 icon={Terminal}
                 disabled={!running || busy || !!commandRunning}
                 onPress={() => setEditingCommand(true)}
               >
                 New command
-              </Button>
+              </Btn>
             )}
             {!!commandRunning && (
-              <Text style={s.muted}>
+              <Text className="text-sm text-muted-foreground">
                 Working… The result will appear here. Stop the computer to end running commands.
               </Text>
             )}
             {snapshot.commands.length === 0 ? (
-              <Empty
+              <EmptyState
                 icon={Terminal}
                 title="Ready for your first command"
                 detail="Run scripts, work with files, or ask your agent to create something here."
@@ -296,9 +425,9 @@ export function LinuxWorkspace({
                 .map((run) => <CommandReceipt key={run.id} run={run} />)
             )}
             {snapshot.commands.length > 5 && (
-              <Button small onPress={() => setShowHistory(!showHistory)}>
+              <Btn small onPress={() => setShowHistory(!showHistory)}>
                 {showHistory ? "Show recent commands" : "Earlier commands"}
-              </Button>
+              </Btn>
             )}
           </View>
           <View style={{ display: tab === "Files" ? "flex" : "none" }}>
@@ -317,16 +446,16 @@ export function LinuxWorkspace({
 function ComputerDesktop({ running }: { running: boolean }) {
   if (!running)
     return (
-      <Empty
+      <EmptyState
         icon={Monitor}
         title="Desktop is off"
         detail="Start the computer to see and control its desktop."
       />
     );
   return (
-    <View style={{ gap: 12 }}>
+    <View className="gap-3">
       <DesktopStream running />
-      <Text style={s.small}>
+      <Text className="text-xs leading-[18px] text-muted-foreground">
         You and your agent share this desktop. Stopping the computer closes its apps; files in
         /workspace are kept. Opening the desktop keeps the computer awake for 30 minutes; keep this
         tab open or come back to the app to extend it. The link controls the desktop, so do not
@@ -339,69 +468,77 @@ function ComputerDesktop({ running }: { running: boolean }) {
 function CommandReceipt({ run }: { run: ComputerCommand }) {
   const [expanded, setExpanded] = useState(true);
   return (
-    <Card style={{ gap: 10 }}>
-      <View style={[s.between, { gap: 10 }]}>
+    <View className="gap-2.5 rounded-2xl border border-border bg-card p-4">
+      <View className="flex-row items-center justify-between gap-2.5">
         <Text
-          style={[
-            s.small,
-            {
-              color:
-                run.status === "succeeded"
-                  ? "#248258"
-                  : run.status === "running"
-                    ? colors.blueDark
-                    : colors.danger,
-            },
-          ]}
+          className={`text-xs font-semibold ${
+            run.status === "succeeded"
+              ? "text-success"
+              : run.status === "running"
+                ? "text-primary"
+                : "text-destructive"
+          }`}
         >
           {run.status.replace("_", " ")}
           {run.exitCode !== undefined ? ` · exit ${run.exitCode}` : ""}
         </Text>
-        <Text style={s.small}>{timeLabel(run.startedAt)}</Text>
+        <Text className="text-xs text-muted-foreground">{timeLabel(run.startedAt)}</Text>
       </View>
-      <Text
-        selectable
-        style={[s.text, { fontFamily: mono, fontSize: 13 }]}
-      >{`$ ${run.command}`}</Text>
-      <Text style={[s.small, { fontFamily: mono }]}>{run.cwd}</Text>
+      <View className="gap-1.5 rounded-xl bg-muted p-3">
+        <Text
+          selectable
+          className="text-[13px] text-foreground"
+          style={{ fontFamily: mono }}
+        >{`$ ${run.command}`}</Text>
+        <Text className="text-xs text-muted-foreground" style={{ fontFamily: mono }}>
+          {run.cwd}
+        </Text>
+        {expanded && (
+          <>
+            {!!run.stdout && (
+              <Text
+                selectable
+                className="text-xs text-foreground"
+                style={{ fontFamily: mono, lineHeight: 19 }}
+              >
+                {run.stdout}
+              </Text>
+            )}
+            {!!run.stderr && (
+              <Text
+                selectable
+                className="text-xs text-destructive"
+                style={{ fontFamily: mono, lineHeight: 19 }}
+              >
+                {run.stderr}
+              </Text>
+            )}
+          </>
+        )}
+      </View>
       {expanded && (
         <>
-          {!!run.stdout && (
-            <Text selectable style={[s.text, { fontFamily: mono, fontSize: 12, lineHeight: 19 }]}>
-              {run.stdout}
-            </Text>
-          )}
-          {!!run.stderr && (
-            <Text
-              selectable
-              style={[
-                s.text,
-                { fontFamily: mono, fontSize: 12, lineHeight: 19, color: colors.danger },
-              ]}
-            >
-              {run.stderr}
-            </Text>
-          )}
           {!run.stdout && !run.stderr && run.status !== "running" && (
-            <Text style={s.small}>No output</Text>
+            <Text className="text-xs text-muted-foreground">No output</Text>
           )}
           {run.truncated && (
-            <Text style={s.small}>
+            <Text className="text-xs text-muted-foreground">
               Output reached the display limit. Write large results to a file.
             </Text>
           )}
         </>
       )}
       {!!(run.stdout || run.stderr) && (
-        <Button small onPress={() => setExpanded(!expanded)}>
+        <Btn small onPress={() => setExpanded(!expanded)}>
           {expanded ? "Hide output" : "Show output"}
-        </Button>
+        </Btn>
       )}
-    </Card>
+    </View>
   );
 }
 
 function ComputerFiles({ running, active }: { running: boolean; active: boolean }) {
+  const c = usePalette();
   const { api, workspace, open, refresh } = useWorkspace();
   const [path, setPath] = useComputerDraft("path");
   const [directory, setDirectory] = useState<ComputerDirectory>();
@@ -532,18 +669,20 @@ function ComputerFiles({ running, active }: { running: boolean; active: boolean 
     }
   }
   return (
-    <View style={{ gap: 12 }}>
-      <View style={s.between}>
-        <Text style={s.heading}>Workspace files</Text>
-        {(busy || loading) && <ActivityIndicator color={colors.blueDark} />}
+    <View className="gap-3">
+      <View className="flex-row items-center justify-between">
+        <Text className="text-base font-semibold text-foreground">Workspace files</Text>
+        {(busy || loading) && <ActivityIndicator color={c.primary} />}
       </View>
-      <Text selectable style={[s.small, { fontFamily: mono }]}>
+      <Text selectable className="text-xs text-muted-foreground" style={{ fontFamily: mono }}>
         {editor?.path || path}
       </Text>
-      <ErrorNotice error={error} />
-      {!!notice && <Text style={[s.small, { color: "#248258" }]}>{notice}</Text>}
+      <ErrorText error={error} />
+      {!!notice && <Text className="text-xs text-success">{notice}</Text>}
       {!running && (
-        <Text style={s.muted}>Start the computer to browse or edit its saved files.</Text>
+        <Text className="text-sm text-muted-foreground">
+          Start the computer to browse or edit its saved files.
+        </Text>
       )}
       {editor ? (
         <>
@@ -553,7 +692,7 @@ function ComputerFiles({ running, active }: { running: boolean; active: boolean 
             onChangeText={(value) => setEditor({ ...editor, path: value })}
             autoCorrect={false}
             autoCapitalize="none"
-            style={{ fontFamily: mono }}
+            mono
           />
           <Field
             label="File contents"
@@ -565,10 +704,11 @@ function ComputerFiles({ running, active }: { running: boolean; active: boolean 
             smartInsertDelete={false}
             keyboardType="ascii-capable"
             autoCapitalize="none"
-            style={{ fontFamily: mono, minHeight: 240, fontSize: 13 }}
+            mono
+            tall={240}
           />
-          <View style={[s.row, { flexWrap: "wrap", gap: 8 }]}>
-            <Button
+          <View className="flex-row flex-wrap gap-2">
+            <Btn
               primary
               icon={Save}
               busy={busy}
@@ -576,8 +716,8 @@ function ComputerFiles({ running, active }: { running: boolean; active: boolean 
               onPress={() => void save()}
             >
               Save file
-            </Button>
-            <Button
+            </Btn>
+            <Btn
               disabled={busy}
               icon={ArrowLeft}
               onPress={() => {
@@ -586,23 +726,23 @@ function ComputerFiles({ running, active }: { running: boolean; active: boolean 
               }}
             >
               {dirty ? "Discard edits" : "Back to files"}
-            </Button>
+            </Btn>
           </View>
         </>
       ) : (
         <>
-          <View style={[s.row, { flexWrap: "wrap", gap: 8 }]}>
+          <View className="flex-row flex-wrap gap-2">
             {path !== "/workspace" && (
-              <Button
+              <Btn
                 small
                 disabled={busy}
                 icon={ArrowLeft}
                 onPress={() => setPath(path.slice(0, path.lastIndexOf("/")) || "/workspace")}
               >
                 Up
-              </Button>
+              </Btn>
             )}
-            <Button
+            <Btn
               small
               disabled={!running || busy}
               icon={FilePlus2}
@@ -617,40 +757,35 @@ function ComputerFiles({ running, active }: { running: boolean; active: boolean 
               }}
             >
               New file
-            </Button>
-            <Button
-              small
-              disabled={!running || busy}
-              icon={FolderPlus}
-              onPress={() => setFolder("")}
-            >
+            </Btn>
+            <Btn small disabled={!running || busy} icon={FolderPlus} onPress={() => setFolder("")}>
               New folder
-            </Button>
-            <Button
+            </Btn>
+            <Btn
               small
               disabled={!running || busy}
               icon={RefreshCw}
               onPress={() => setRetry(retry + 1)}
             >
               Refresh files
-            </Button>
-            <Button
+            </Btn>
+            <Btn
               small
               disabled={!running || busy}
               icon={Upload}
               onPress={() => setImporting(!importing)}
             >
               {importing ? "Hide documents" : "Copy a document here"}
-            </Button>
+            </Btn>
           </View>
           {importing && (
-            <Card>
-              <Text style={s.heading}>Choose a saved PDF</Text>
-              <Text style={[s.small, { marginTop: 6 }]}>
+            <View className="gap-2 rounded-2xl border border-border bg-card p-4">
+              <Text className="text-base font-semibold text-foreground">Choose a saved PDF</Text>
+              <Text className="text-xs text-muted-foreground">
                 Copies into this folder. A file with the same name will be replaced.
               </Text>
               {workspace.files.map((file) => (
-                <LinkRow
+                <Row
                   key={file.id}
                   icon={FileText}
                   title={file.name}
@@ -658,12 +793,14 @@ function ComputerFiles({ running, active }: { running: boolean; active: boolean 
                 />
               ))}
               {!workspace.files.length && (
-                <Text style={s.muted}>Add a document from mail or Files first.</Text>
+                <Text className="text-sm text-muted-foreground">
+                  Add a document from mail or Files first.
+                </Text>
               )}
-            </Card>
+            </View>
           )}
           {folder !== undefined && (
-            <Card style={{ gap: 8 }}>
+            <View className="gap-3 rounded-2xl border border-border bg-card p-4">
               <Field
                 label="Folder name"
                 value={folder}
@@ -671,25 +808,25 @@ function ComputerFiles({ running, active }: { running: boolean; active: boolean 
                 autoCapitalize="none"
                 autoCorrect={false}
               />
-              <View style={[s.row, { gap: 8 }]}>
-                <Button
+              <View className="flex-row gap-2">
+                <Btn
                   primary
                   disabled={!running || !folder.trim()}
                   busy={busy}
                   onPress={() => void mkdir()}
                 >
                   Create folder
-                </Button>
-                <Button disabled={busy} onPress={() => setFolder(undefined)}>
+                </Btn>
+                <Btn disabled={busy} onPress={() => setFolder(undefined)}>
                   Cancel
-                </Button>
+                </Btn>
               </View>
-            </Card>
+            </View>
           )}
           {running &&
             directory?.path === path &&
             directory.entries.map((entry) => (
-              <LinkRow
+              <Row
                 key={entry.path}
                 icon={entry.type === "directory" ? Folder : FileText}
                 title={entry.name}
@@ -716,7 +853,7 @@ function ComputerFiles({ running, active }: { running: boolean; active: boolean 
             !error &&
             directory?.path === path &&
             directory.entries.length === 0 && (
-              <Empty
+              <EmptyState
                 icon={Folder}
                 title="A little space to create"
                 detail="Add a file here, or ask your agent to make one in its workspace."

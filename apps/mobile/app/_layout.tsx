@@ -3,7 +3,7 @@ import { CopilotKitProvider } from "@copilotkit/react-native/headless";
 import { Stack } from "expo-router";
 import { DarkTheme, DefaultTheme, ThemeProvider } from "expo-router/react-navigation";
 import { StatusBar } from "expo-status-bar";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -13,14 +13,21 @@ import { GluestackUIProvider } from "@/components/ui/gluestack-ui-provider";
 import { API_URL } from "@/src/api";
 import { SessionProvider, useSession } from "@/src/state/session";
 import { WorkspaceProvider } from "@/src/state/workspace-provider";
-import { THEME_MODE, usePalette } from "@/src/theme/palette";
+import { loadPreference } from "@/src/session-store";
+import { setThemeMode, usePalette, useThemeMode } from "@/src/theme/palette";
 
 export default function RootLayout() {
+  const mode = useThemeMode();
+  useEffect(() => {
+    void loadPreference("theme").then((value) => {
+      if (value === "light" || value === "dark" || value === "system") setThemeMode(value);
+    });
+  }, []);
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <KeyboardProvider>
         <SafeAreaProvider>
-          <GluestackUIProvider mode={THEME_MODE}>
+          <GluestackUIProvider mode={mode}>
             <NavigationTheme>
               <SessionProvider>
                 <Gate />

@@ -1,5 +1,6 @@
-import { Text, View } from "react-native";
-import { colors, s } from "./ui";
+import { View } from "react-native";
+import { Text } from "@/components/ui/text";
+import { usePalette } from "@/src/theme/palette";
 
 interface DateFieldsProps {
   label: string;
@@ -9,22 +10,24 @@ interface DateFieldsProps {
   onChange: (date: string, time: string) => void;
 }
 export default function DateFields({ label, date, time, allDay, onChange }: DateFieldsProps) {
+  const c = usePalette();
   const style = {
-    border: `1px solid ${colors.line}`,
+    border: `1px solid ${c.border}`,
     borderRadius: 12,
-    padding: 13,
-    fontSize: 14,
-    color: colors.text,
-    background: "#FFF",
+    padding: "0 14px",
+    height: 48,
+    fontSize: 15,
+    color: c.foreground,
+    background: c.card,
+    colorScheme: c.dark ? "dark" : "light",
     fontFamily: "inherit",
     width: "100%",
     boxSizing: "border-box" as const,
-    minHeight: 46,
   };
   return (
-    <View style={{ flexDirection: "row", gap: 12, marginBottom: 16 }}>
-      <View style={{ flex: 1.2, gap: 7 }}>
-        <Text style={[s.small, { fontWeight: "600", color: colors.text }]}>{label} date</Text>
+    <View className="mb-4 flex-row gap-3">
+      <View className="gap-1.5" style={{ flex: 1.2 }}>
+        <Text className="text-sm font-medium text-foreground">{label} date</Text>
         <input
           aria-label={`${label} date`}
           type="date"
@@ -34,8 +37,8 @@ export default function DateFields({ label, date, time, allDay, onChange }: Date
         />
       </View>
       {!allDay && (
-        <View style={{ flex: 1, gap: 7 }}>
-          <Text style={[s.small, { fontWeight: "600", color: colors.text }]}>{label} time</Text>
+        <View className="flex-1 gap-1.5">
+          <Text className="text-sm font-medium text-foreground">{label} time</Text>
           <input
             aria-label={`${label} time`}
             type="time"

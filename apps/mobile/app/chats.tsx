@@ -69,9 +69,13 @@ export default function ChatsScreen() {
       setError(e instanceof Error ? e.message : String(e));
     }
   }
+  /** Picking a chat opens it: back to the Chat tab, however this screen was reached. */
+  function toChat() {
+    router.dismissTo("/");
+  }
   function openChat(id: string, existing = true) {
     select({ id, existing });
-    router.back();
+    toChat();
   }
   const saved = threads.threads.filter((t) => t.id !== mainId && t.archived === archived);
   // Chats started in this app but not saved on the server yet.
@@ -91,7 +95,7 @@ export default function ChatsScreen() {
                   hitSlop={8}
                   onPress={() => {
                     start();
-                    router.back();
+                    toChat();
                   }}
                   className="h-10 flex-row items-center gap-1 rounded-full bg-primary px-3.5"
                 >
@@ -110,7 +114,7 @@ export default function ChatsScreen() {
             detail="Saved in this workspace"
             pinned
             selected
-            onPress={() => router.back()}
+            onPress={toChat}
           />
         ) : loading ? (
           mainError ? (

@@ -1,52 +1,41 @@
 import { Hand, type LucideIcon, Mic, MicOff, PhoneOff } from "lucide-react-native";
-import { ActivityIndicator, Modal, Pressable, Text, View } from "react-native";
+import { useEffect } from "react";
+import { ActivityIndicator, Modal, Pressable, View } from "react-native";
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { type Phase, useVoiceLoop } from "./features/voice/use-voice-loop";
-import { Button, colors, Mascot, s } from "./ui";
-
-const RING: Record<Phase, { color: string; tint: string }> = {
-  listening: { color: "#2E9E5B", tint: "rgba(46, 158, 91, 0.14)" },
-  transcribing: { color: colors.blueDark, tint: "rgba(20, 115, 200, 0.13)" },
-  thinking: { color: colors.blueDark, tint: "rgba(20, 115, 200, 0.13)" },
-  speaking: { color: colors.blueDark, tint: "rgba(20, 115, 200, 0.13)" },
-  muted: { color: colors.muted, tint: "rgba(105, 113, 118, 0.1)" },
-  error: { color: colors.danger, tint: "rgba(170, 74, 69, 0.12)" },
-};
+import { Text } from "@/components/ui/text";
+import { usePalette } from "@/src/theme/palette";
+import { useVoiceLoop } from "./features/voice/use-voice-loop";
+import { Mascot } from "./ui";
 
 function RoundIconButton({
   label,
   icon: Icon,
   onPress,
-  danger,
-  filled,
+  tone,
 }: {
   label: string;
   icon: LucideIcon;
   onPress: () => void;
-  danger?: boolean;
-  filled?: boolean;
+  tone: "primary" | "muted" | "danger";
 }) {
+  const c = usePalette();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => ({
-        width: 58,
-        height: 58,
-        borderRadius: 29,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: danger ? "#E5484D" : filled ? colors.text : colors.card,
-        shadowColor: "#18384B",
-        shadowOpacity: 0.08,
-        shadowRadius: 14,
-        shadowOffset: { width: 0, height: 4 },
-        elevation: 3,
-        transform: [{ scale: pressed ? 0.94 : 1 }],
-      })}
+      className={`h-14 w-14 items-center justify-center rounded-full active:scale-95 ${
+        tone === "danger" ? "bg-destructive" : tone === "primary" ? "bg-primary" : "bg-muted"
+      }`}
     >
-      <Icon size={23} strokeWidth={1.8} color={danger || filled ? "#FFF" : colors.text} />
+      <Icon
+        size={23}
+        strokeWidth={1.8}
+        color={
+          tone === "danger" ? "#FFFFFF" : tone === "primary" ? c.primaryForeground : c.foreground
+        }
+      />
     </Pressable>
   );
 }
@@ -79,75 +68,57 @@ export function VoiceMode({
     retry,
   } = useVoiceLoop({ onClose, onUtterance, lastReply, replying });
 
-  const ring = RING[phase];
-  const ringScale = 1 + (phase === "listening" || phase === "speaking" ? level * 0.3 : 0);
+  const c = usePalette();
+  const ringColor =
+    phase === "error" ? c.destructive : phase === "muted" ? c.mutedForeground : c.primary;
+  const scale = useSharedValue(1);
+  useEffect(() => {
+    scale.value = withSpring(
+      1 + (phase === "listening" || phase === "speaking" ? level * 0.3 : 0),
+      {
+        damping: 14,
+        stiffness: 160,
+      },
+    );
+  }, [level, phase, scale]);
+  const ringStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const busy = phase === "thinking" || phase === "transcribing";
   return (
     <Modal transparent animationType="slide" visible onRequestClose={end}>
       <View
         accessibilityViewIsModal
+        className="flex-1 bg-background px-6"
         style={{
-          flex: 1,
-          backgroundColor: colors.canvas,
-          paddingHorizontal: 24,
           paddingTop: Math.max(insets.top, 20),
           paddingBottom: Math.max(insets.bottom, 20),
         }}
       >
-        <Text style={[s.small, { alignSelf: "center" }]}>Voice mode</Text>
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 24 }}>
-          <View
-            style={{
-              width: 250,
-              height: 250,
-              borderRadius: 125,
-              borderWidth: 2,
-              borderColor: ring.color,
-              backgroundColor: ring.tint,
-              alignItems: "center",
-              justifyContent: "center",
-              transform: [{ scale: ringScale }],
-            }}
+        <Text className="self-center text-xs text-muted-foreground">Voice mode</Text>
+        <View className="flex-1 items-center justify-center gap-6">
+          <Animated.View
+            className="h-64 w-64 items-center justify-center rounded-full border-2 bg-accent"
+            style={[{ borderColor: ringColor }, ringStyle]}
           >
             <Mascot size={160} variant="sky" />
-          </View>
-          <View accessible={false} style={[s.row, { gap: 5, alignItems: "flex-end", height: 23 }]}>
-            {[0.6, 1, 0.75].map((factor) => (
-              <View
-                key={factor}
-                style={{
-                  width: 4,
-                  height: 5 + Math.round(level * 18 * factor),
-                  borderRadius: 2,
-                  backgroundColor: ring.color,
-                }}
-              />
-            ))}
-          </View>
+          </Animated.View>
           <Text
             accessibilityLiveRegion="polite"
             accessibilityRole="text"
-            style={{
-              fontSize: 13,
-              fontWeight: "700",
-              letterSpacing: 1.8,
-              textTransform: "uppercase",
-              color: colors.text,
-            }}
+            className="text-[13px] font-bold uppercase tracking-[1.8px] text-foreground"
           >
             {label}
           </Text>
-          <View style={{ minHeight: 96, maxWidth: 460, alignItems: "center", gap: 10 }}>
-            {busy && <ActivityIndicator color={colors.blueDark} />}
+          <View className="min-h-24 max-w-[460px] items-center gap-2.5">
+            {busy && <ActivityIndicator color={c.primary} />}
             {!!transcript && phase !== "speaking" && (
-              <Text numberOfLines={3} style={[s.text, { textAlign: "center" }]}>
+              <Text numberOfLines={3} className="text-center text-base text-foreground">
                 You: “{transcript}”
               </Text>
             )}
             {!!reply && phase === "speaking" && (
               <Text
                 numberOfLines={6}
-                style={{ fontSize: 17, lineHeight: 26, color: colors.text, textAlign: "center" }}
+                className="text-center text-[17px] leading-[26px] text-foreground"
               >
                 {reply}
               </Text>
@@ -155,35 +126,35 @@ export function VoiceMode({
             {!!hint && (
               <Text
                 accessibilityLiveRegion="polite"
-                style={[
-                  s.small,
-                  { textAlign: "center" },
-                  phase === "error" && { color: colors.danger },
-                ]}
+                className={`text-center text-sm ${
+                  phase === "error" ? "text-destructive" : "text-muted-foreground"
+                }`}
               >
                 {hint}
               </Text>
             )}
-            {phase === "error" && error && <Button onPress={retry}>Try again</Button>}
+            {phase === "error" && error && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={retry}
+                className="min-h-12 items-center justify-center rounded-xl bg-muted px-5 active:opacity-80"
+              >
+                <Text className="text-sm font-semibold text-foreground">Try again</Text>
+              </Pressable>
+            )}
           </View>
         </View>
-        <View style={[s.row, { justifyContent: "center", gap: 16 }]}>
+        <View className="flex-row items-center justify-center gap-4">
           <RoundIconButton
             label={muted ? "Unmute the microphone" : "Mute the microphone"}
             icon={muted ? MicOff : Mic}
-            filled={!muted}
+            tone={muted ? "muted" : "primary"}
             onPress={toggleMute}
           />
           {phase === "speaking" && (
-            <Button
-              icon={Hand}
-              onPress={interrupt}
-              style={{ height: 58, borderRadius: 29, paddingHorizontal: 24 }}
-            >
-              Interrupt
-            </Button>
+            <RoundIconButton label="Interrupt" icon={Hand} tone="muted" onPress={interrupt} />
           )}
-          <RoundIconButton label="End voice mode" icon={PhoneOff} onPress={end} danger />
+          <RoundIconButton label="End voice mode" icon={PhoneOff} onPress={end} tone="danger" />
         </View>
       </View>
     </Modal>

@@ -18,6 +18,8 @@ import {
   type ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Text as UIText } from "@/components/ui/text";
+import { usePalette } from "./theme/palette";
 export const colors = {
   canvas: "#FCFCFC",
   card: "#FFFFFF",
@@ -136,28 +138,29 @@ export function Button({
   danger?: boolean;
   style?: ViewStyle;
 }) {
-  const color = danger ? colors.danger : colors.text;
+  const c = usePalette();
+  const color = primary ? c.primaryForeground : danger ? c.destructive : c.foreground;
   return (
     <Pressable
       accessibilityRole="button"
       disabled={disabled || busy}
       accessibilityState={{ disabled: !!(disabled || busy), busy: !!busy }}
       onPress={onPress}
-      style={({ pressed }) => [
-        s.button,
-        primary ? s.primary : s.secondary,
-        small && { minHeight: 38, paddingVertical: 7, paddingHorizontal: 13 },
-        (disabled || busy) && { opacity: 0.5 },
-        pressed && { transform: [{ scale: 0.98 }] },
-        style,
-      ]}
+      style={style}
+      className={`flex-row items-center justify-center gap-2 rounded-xl active:opacity-80 ${
+        small ? "min-h-10 px-3.5 py-2" : "min-h-11 px-4 py-2.5"
+      } ${primary ? "bg-primary" : danger ? "bg-destructive/10" : "bg-muted"} ${
+        disabled || busy ? "opacity-50" : ""
+      }`}
     >
       {busy ? (
         <ActivityIndicator color={color} size="small" />
       ) : Icon ? (
         <Icon size={15} color={color} />
       ) : null}
-      <Text style={[s.buttonText, { color }]}>{children}</Text>
+      <UIText className="text-sm font-semibold" style={{ color }}>
+        {children}
+      </UIText>
     </Pressable>
   );
 }
@@ -170,46 +173,48 @@ export function IconButton({
   label: string;
   onPress: () => void;
 }) {
+  const c = usePalette();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [
-        {
-          width: 44,
-          height: 44,
-          alignItems: "center",
-          justifyContent: "center",
-          borderRadius: 22,
-          backgroundColor: pressed ? colors.line : "#FFFFFF",
-        },
-      ]}
+      className="h-11 w-11 items-center justify-center rounded-full bg-card active:bg-muted"
     >
-      <Icon size={20} strokeWidth={1.8} color={colors.text} />
+      <Icon size={20} strokeWidth={1.8} color={c.foreground} />
     </Pressable>
   );
 }
 export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
-  return <View style={[s.card, style]}>{children}</View>;
+  return (
+    <View style={style} className="gap-3 rounded-2xl border border-border bg-card p-4">
+      {children}
+    </View>
+  );
 }
 export function Chip({ children, tint }: { children: ReactNode; tint?: string }) {
   return (
-    <View style={[s.chip, tint ? { backgroundColor: tint } : null]}>
-      <Text style={s.chipText}>{children}</Text>
+    <View
+      className={`self-start rounded-full px-2.5 py-1 ${tint ? "" : "bg-muted"}`}
+      style={tint ? { backgroundColor: tint } : undefined}
+    >
+      <UIText className="text-xs font-medium text-muted-foreground">{children}</UIText>
     </View>
   );
 }
 export function Field({ label, ...props }: TextInputProps & { label: string }) {
+  const c = usePalette();
   return (
-    <View style={s.field}>
-      <Text style={[s.small, { fontWeight: "600", color: colors.text }]}>{label}</Text>
+    <View className="mb-4 gap-1.5">
+      <UIText className="text-sm font-medium text-foreground">{label}</UIText>
       <TextInput
-        placeholderTextColor={colors.muted}
+        placeholderTextColor={c.mutedForeground}
+        selectionColor={c.primary}
         accessibilityLabel={label}
         {...props}
+        className="rounded-xl border border-input bg-card px-3.5 text-[15px] text-foreground"
         style={[
-          s.input,
+          { minHeight: 48, paddingVertical: 12 },
           props.multiline && { minHeight: 120, textAlignVertical: "top" },
           props.style,
         ]}
@@ -228,21 +233,27 @@ export function Empty({
   detail: string;
   children?: ReactNode;
 }) {
+  const c = usePalette();
   return (
-    <View style={{ alignItems: "center", padding: 40, gap: 13 }}>
-      <View style={[s.iconBox, { width: 55, height: 55, borderRadius: 18 }]}>
-        <Icon size={24} color={colors.blueDark} />
+    <View className="items-center gap-3 px-6 py-10">
+      <View className="h-14 w-14 items-center justify-center rounded-2xl bg-accent">
+        <Icon size={24} color={c.primary} />
       </View>
-      <Text style={s.heading}>{title}</Text>
-      <Text style={[s.muted, { textAlign: "center", maxWidth: 360 }]}>{detail}</Text>
+      <UIText className="text-center text-base font-semibold text-foreground">{title}</UIText>
+      <UIText className="max-w-[360px] text-center text-sm leading-5 text-muted-foreground">
+        {detail}
+      </UIText>
       {children}
     </View>
   );
 }
 export function ErrorNotice({ error }: { error?: string }) {
   return error ? (
-    <View accessibilityRole="alert" style={s.error}>
-      <Text style={[s.text, { color: colors.danger }]}>{error}</Text>
+    <View
+      accessibilityRole="alert"
+      className="my-2 rounded-2xl border border-destructive/25 bg-destructive/5 p-3.5"
+    >
+      <UIText className="text-sm leading-5 text-destructive">{error}</UIText>
     </View>
   ) : null;
 }
@@ -297,11 +308,16 @@ export function Sheet({
           }}
         >
           {asScreen === "page" && (
-            <Text style={[s.title, { fontSize: 30, marginTop: insets.top + 8, marginBottom: 6 }]}>
+            <UIText
+              className="mb-1.5 text-3xl font-bold tracking-tight text-foreground"
+              style={{ marginTop: insets.top + 8 }}
+            >
               {title}
-            </Text>
+            </UIText>
           )}
-          {!!subtitle && <Text style={[s.muted, { marginBottom: 18 }]}>{subtitle}</Text>}
+          {!!subtitle && (
+            <UIText className="mb-4 text-sm leading-5 text-muted-foreground">{subtitle}</UIText>
+          )}
           {children}
         </KeyboardAwareScrollView>
       </SheetAsScreen.Provider>
@@ -370,28 +386,22 @@ export function CheckRow({
   checked: boolean;
   onPress: () => void;
 }) {
+  const c = usePalette();
   return (
     <Pressable
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
       onPress={onPress}
-      style={[s.row, { gap: 10, paddingVertical: 9 }]}
+      className="min-h-11 flex-row items-center gap-3 py-2"
     >
       <View
-        style={{
-          width: 19,
-          height: 19,
-          borderRadius: 5,
-          borderWidth: 1,
-          borderColor: checked ? colors.text : colors.line,
-          backgroundColor: checked ? colors.text : "#FFF",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
+        className={`h-5 w-5 items-center justify-center rounded-md border ${
+          checked ? "border-primary bg-primary" : "border-input bg-card"
+        }`}
       >
-        {checked && <Check size={13} color="#FFF" />}
+        {checked && <Check size={13} color={c.primaryForeground} />}
       </View>
-      <Text style={[s.text, { flex: 1 }]}>{label}</Text>
+      <UIText className="flex-1 text-[15px] text-foreground">{label}</UIText>
     </Pressable>
   );
 }
@@ -404,13 +414,18 @@ export function SectionHeading({
   action?: string;
   onPress?: () => void;
 }) {
+  const c = usePalette();
   return (
-    <View style={[s.between, { marginBottom: 19 }]}>
-      <Text style={s.heading}>{title}</Text>
+    <View className="mb-4 flex-row items-center justify-between">
+      <UIText className="text-base font-semibold text-foreground">{title}</UIText>
       {action && onPress && (
-        <Pressable accessibilityRole="button" onPress={onPress} style={[s.row, { gap: 5 }]}>
-          <Text style={[s.small, { color: colors.text }]}>{action}</Text>
-          <ArrowUpRight size={13} color={colors.muted} />
+        <Pressable
+          accessibilityRole="button"
+          onPress={onPress}
+          className="flex-row items-center gap-1"
+        >
+          <UIText className="text-sm text-primary">{action}</UIText>
+          <ArrowUpRight size={13} color={c.primary} />
         </Pressable>
       )}
     </View>
@@ -429,24 +444,24 @@ export function LinkRow({
   icon: LucideIcon;
   tint?: string;
 }) {
+  const c = usePalette();
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [
-        s.row,
-        { paddingVertical: 13, gap: 14, borderRadius: 10 },
-        pressed && { backgroundColor: colors.canvas },
-      ]}
+      className="flex-row items-center gap-3 rounded-xl py-3 active:bg-muted"
     >
-      <View style={[s.iconBox, { backgroundColor: tint || colors.sky }]}>
-        <Icon size={19} color={colors.text} />
+      <View
+        className={`h-10 w-10 items-center justify-center rounded-xl ${tint ? "" : "bg-accent"}`}
+        style={tint ? { backgroundColor: tint } : undefined}
+      >
+        <Icon size={18} color={tint ? c.foreground : c.primary} />
       </View>
-      <View style={{ flex: 1, gap: 3 }}>
-        <Text style={[s.text, { fontWeight: "500" }]}>{title}</Text>
-        {!!detail && <Text style={s.small}>{detail}</Text>}
+      <View className="flex-1 gap-0.5">
+        <UIText className="text-[15px] font-medium text-foreground">{title}</UIText>
+        {!!detail && <UIText className="text-xs text-muted-foreground">{detail}</UIText>}
       </View>
-      <ChevronRight size={15} color={colors.muted} />
+      <ChevronRight size={16} color={c.mutedForeground} />
     </Pressable>
   );
 }

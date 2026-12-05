@@ -1,4 +1,4 @@
-import { Globe2 } from "lucide-react-native";
+import { Globe2, Trash2 } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Image, Pressable, View } from "react-native";
 import { Text } from "@/components/ui/text";
@@ -7,7 +7,14 @@ import { useWorkspace } from "@/src/workspace";
 import type { BrowserSession } from "../../../../../packages/domain/src";
 
 /** One of the agent's browser sessions: a live preview and the way to take over. */
-export function BrowserCard({ browser }: { browser: BrowserSession }) {
+export function BrowserCard({
+  browser,
+  onDelete,
+}: {
+  browser: BrowserSession;
+  /** Offers a Delete button next to the main action (the caller confirms first). */
+  onDelete?: () => void;
+}) {
   const { open } = useWorkspace();
   const c = usePalette();
   const [failed, setFailed] = useState(false);
@@ -52,19 +59,31 @@ export function BrowserCard({ browser }: { browser: BrowserSession }) {
           </Text>
         </View>
       )}
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => open({ type: "browser", browser })}
-        className="items-center rounded-xl bg-primary py-3 active:opacity-80"
-      >
-        <Text className="text-sm font-semibold text-primary-foreground">
-          {browser.status === "closed"
-            ? "Reopen browser"
-            : browser.status === "error"
-              ? "Reconnect browser"
-              : "Take control"}
-        </Text>
-      </Pressable>
+      <View className="flex-row gap-2">
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => open({ type: "browser", browser })}
+          className="flex-1 items-center rounded-xl bg-primary py-3 active:opacity-80"
+        >
+          <Text className="text-sm font-semibold text-primary-foreground">
+            {browser.status === "closed"
+              ? "Reopen browser"
+              : browser.status === "error"
+                ? "Reconnect browser"
+                : "Take control"}
+          </Text>
+        </Pressable>
+        {onDelete && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Delete browser session ${browser.title || browser.url}`}
+            onPress={onDelete}
+            className="w-12 items-center justify-center rounded-xl bg-destructive/10 active:opacity-70"
+          >
+            <Trash2 size={17} color={c.destructive} />
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 }

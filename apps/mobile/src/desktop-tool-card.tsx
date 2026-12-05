@@ -1,11 +1,12 @@
 import { Monitor, Play } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, AppState, Image, Platform, Text, View } from "react-native";
+import { ActivityIndicator, AppState, Image, Platform, Pressable, View } from "react-native";
 import { z } from "zod";
 import type { ComputerSnapshot } from "../../../packages/domain/src/computer";
 import { useComputerDraft } from "./computer-drafts";
 import { DesktopStream } from "./desktop-stream";
-import { Button, Card, colors, ErrorNotice, s } from "./ui";
+import { Text } from "@/components/ui/text";
+import { usePalette } from "@/src/theme/palette";
 import { useWorkspace } from "./workspace";
 
 const resultSchema = z.object({
@@ -35,6 +36,7 @@ export function DesktopToolCard({
   result: unknown;
   loading: boolean;
 }) {
+  const c = usePalette();
   const { api, open } = useWorkspace();
   const [, setTab] = useComputerDraft("tab");
   const latest = live;
@@ -89,16 +91,14 @@ export function DesktopToolCard({
     }
   }
   return (
-    <Card
-      style={{ padding: 13, backgroundColor: "#EEEEF0", gap: 12, width: "100%", maxWidth: 640 }}
-    >
-      <View style={[s.row, { gap: 10 }]}>
-        <View style={[s.iconBox, { width: 36, height: 36, borderRadius: 10 }]}>
-          <Monitor size={21} color={colors.blueDark} />
+    <View className="w-full max-w-[640px] gap-3 rounded-2xl border border-border bg-card p-3.5">
+      <View className="flex-row items-center gap-2.5">
+        <View className="h-8 w-8 items-center justify-center rounded-xl bg-accent">
+          <Monitor size={18} color={c.primary} />
         </View>
-        <View style={{ flex: 1, gap: 1 }}>
-          <Text style={[s.text, { fontWeight: "600" }]}>Desktop</Text>
-          <Text numberOfLines={1} style={[s.small, { fontSize: 12 }]}>
+        <View className="flex-1">
+          <Text className="text-[15px] font-semibold text-foreground">Desktop</Text>
+          <Text numberOfLines={1} className="text-xs text-muted-foreground">
             {loading
               ? "Using the desktop…"
               : value?.error
@@ -106,17 +106,29 @@ export function DesktopToolCard({
                 : (value?.action ?? "Desktop step")}
           </Text>
         </View>
-        {loading && <ActivityIndicator size="small" color={colors.blueDark} />}
+        {loading && <ActivityIndicator size="small" color={c.primary} />}
       </View>
-      <ErrorNotice error={value?.error || error} />
+      {value?.error || error ? (
+        <View accessibilityRole="alert">
+          <Text className="text-xs leading-4 text-destructive">{value?.error || error}</Text>
+        </View>
+      ) : null}
       {latest && snapshot && !running ? (
-        <View style={{ backgroundColor: "#FAFAFB", borderRadius: 12, padding: 16, gap: 10 }}>
-          <Text style={s.small}>
+        <View className="gap-2.5 rounded-xl bg-muted p-4">
+          <Text className="text-xs leading-4 text-muted-foreground">
             The computer is offline. Start it to see the desktop; apps that were open are closed.
           </Text>
-          <Button small icon={Play} disabled={starting} onPress={() => void start()}>
-            {starting ? "Starting…" : "Start computer"}
-          </Button>
+          <Pressable
+            accessibilityRole="button"
+            disabled={starting}
+            onPress={() => void start()}
+            className={`min-h-11 flex-row items-center justify-center gap-2 rounded-xl bg-primary py-3 active:opacity-80 ${starting ? "opacity-50" : ""}`}
+          >
+            <Play size={15} color={c.primaryForeground} />
+            <Text className="text-sm font-semibold text-primary-foreground">
+              {starting ? "Starting…" : "Start computer"}
+            </Text>
+          </Pressable>
         </View>
       ) : latest && running ? (
         Platform.OS === "web" ? (
@@ -130,7 +142,7 @@ export function DesktopToolCard({
                   uri: api.url(`/api/computer/desktop/screenshot?receipt=${value.receiptId}`),
                   headers: { Authorization: `Bearer ${api.token}` },
                 }}
-                style={{ width: "100%", aspectRatio: 1.6, borderRadius: 12 }}
+                className="aspect-[1.6] w-full rounded-xl bg-muted"
                 resizeMode="contain"
               />
             )}
@@ -138,16 +150,17 @@ export function DesktopToolCard({
           </>
         )
       ) : null}
-      <Button
-        small
-        icon={Monitor}
+      <Pressable
+        accessibilityRole="button"
         onPress={() => {
           setTab("Desktop");
           open({ type: "computer" });
         }}
+        className="min-h-11 flex-row items-center justify-center gap-2 rounded-xl bg-muted px-3.5 py-2.5 active:opacity-80"
       >
-        Open in Desktop tab
-      </Button>
-    </Card>
+        <Monitor size={15} color={c.foreground} />
+        <Text className="text-sm font-medium text-foreground">Open in Desktop tab</Text>
+      </Pressable>
+    </View>
   );
 }

@@ -1,11 +1,12 @@
 import { useRenderTool } from "@copilotkit/react-native/headless";
 import { FileCode2, FileText } from "lucide-react-native";
 import { useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 import { z } from "zod";
 import { AssistantResponse } from "./assistant-response";
 import HtmlFrame from "./HtmlFrame";
-import { Button, Card, Chip, colors, ErrorNotice, s } from "./ui";
+import { Text } from "@/components/ui/text";
+import { usePalette } from "@/src/theme/palette";
 import { useWorkspace } from "./workspace";
 
 type ChatArtifact = { id: string; kind: "html" | "markdown"; title: string; content: string };
@@ -26,6 +27,7 @@ const readResult = (result: unknown) => {
 };
 
 function ChatArtifactCard({ result, loading }: { result: unknown; loading: boolean }) {
+  const c = usePalette();
   const { api } = useWorkspace();
   const [artifact, setArtifact] = useState<ChatArtifact>();
   const [busy, setBusy] = useState(false);
@@ -33,10 +35,10 @@ function ChatArtifactCard({ result, loading }: { result: unknown; loading: boole
   const parsed = readResult(result);
   if (loading)
     return (
-      <Card style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <ActivityIndicator color={colors.blueDark} />
-        <Text style={s.muted}>Making it…</Text>
-      </Card>
+      <View className="w-full flex-row items-center gap-2.5 rounded-2xl border border-border bg-card p-3.5">
+        <ActivityIndicator size="small" color={c.primary} />
+        <Text className="text-sm text-muted-foreground">Making it…</Text>
+      </View>
     );
   if (!parsed.success) return null;
   const { artifactId, kind, title } = parsed.data;
@@ -52,29 +54,44 @@ function ChatArtifactCard({ result, loading }: { result: unknown; loading: boole
       setBusy(false);
     }
   }
+
   const Icon = kind === "html" ? FileCode2 : FileText;
   return (
-    <Card style={{ gap: 12, backgroundColor: colors.card }}>
-      <View style={s.between}>
-        <View style={[s.row, { gap: 8, flex: 1 }]}>
-          <Icon size={18} color={colors.text} />
-          <Text style={[s.heading, { flex: 1 }]} numberOfLines={2}>
+    <View className="w-full gap-3 rounded-2xl border border-border bg-card p-3.5">
+      <View className="flex-row items-center gap-2.5">
+        <View className="h-8 w-8 items-center justify-center rounded-xl bg-accent">
+          <Icon size={18} color={c.primary} />
+        </View>
+        <View className="flex-1">
+          <Text numberOfLines={2} className="text-[15px] font-semibold text-foreground">
             {title}
           </Text>
+          <Text className="text-xs text-muted-foreground">
+            {kind === "html" ? "Page" : "Document"}
+          </Text>
         </View>
-        <Chip>{kind === "html" ? "Page" : "Document"}</Chip>
       </View>
-      <ErrorNotice error={error} />
+      {error ? (
+        <View accessibilityRole="alert">
+          <Text className="text-xs leading-4 text-destructive">{error}</Text>
+        </View>
+      ) : null}
       {artifact &&
         (artifact.kind === "html" ? (
           <HtmlFrame html={artifact.content} title={artifact.title} />
         ) : (
           <AssistantResponse content={artifact.content} />
         ))}
-      <Button small busy={busy} onPress={() => void toggle()}>
-        {artifact ? "Close" : "Open"}
-      </Button>
-    </Card>
+      <Pressable
+        accessibilityRole="button"
+        disabled={busy}
+        onPress={() => void toggle()}
+        className={`min-h-11 flex-row items-center justify-center gap-2 rounded-xl bg-muted px-3.5 py-2.5 active:opacity-80 ${busy ? "opacity-50" : ""}`}
+      >
+        {busy && <ActivityIndicator size="small" color={c.foreground} />}
+        <Text className="text-sm font-medium text-foreground">{artifact ? "Close" : "Open"}</Text>
+      </Pressable>
+    </View>
   );
 }
 

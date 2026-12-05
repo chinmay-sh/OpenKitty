@@ -4,6 +4,7 @@ import { View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { Text } from "@/components/ui/text";
 import { loadPreference, savePreference } from "@/src/session-store";
+import { setThemeMode } from "@/src/theme/palette";
 import {
   IconTile,
   RowHairline,
@@ -23,8 +24,7 @@ const OPTIONS: readonly SegmentOption<ThemeChoice>[] = [
 
 /**
  * The Appearance row: a three-way System / Light / Dark control inline in the Preferences card.
- * Only stores the choice for now — the app stays pinned to light (THEME_MODE) until every screen
- * draws with the theme tokens.
+ * The choice applies at once and is saved on this device.
  */
 export function AppearanceRow({ index = 0, delay = 0, last }: RowStagger) {
   const [choice, setChoice] = useState<ThemeChoice>("system");
@@ -42,11 +42,13 @@ export function AppearanceRow({ index = 0, delay = 0, last }: RowStagger) {
   async function choose(next: ThemeChoice) {
     const previous = choice;
     setChoice(next);
+    setThemeMode(next);
     try {
       await savePreference("theme", next);
     } catch {
       // Keep the control honest about what is actually stored on the device.
       setChoice(previous);
+      setThemeMode(previous);
     }
   }
   return (

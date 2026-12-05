@@ -1,6 +1,6 @@
 import { Check, ExternalLink } from "lucide-react-native";
 import { createContext, useContext, useRef, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, View } from "react-native";
 import type { JevOption, JevPanel } from "../../../packages/domain/src/jev";
 import {
   choiceAvailability,
@@ -8,7 +8,8 @@ import {
   retryChoiceAvailable,
   selectionText,
 } from "./jev-actions";
-import { Button, Card, colors, ErrorNotice, s } from "./ui";
+import { Text } from "@/components/ui/text";
+import { usePalette } from "@/src/theme/palette";
 
 type JevInteraction = {
   threadId: string | null;
@@ -37,17 +38,16 @@ export const JevInteractionContext = createContext<JevInteraction>({
 });
 
 function SourceLink({ title, url }: { title: string; url: string }) {
+  const c = usePalette();
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={`Source: ${title}`}
       onPress={() => void Linking.openURL(url)}
-      style={({ pressed }) => [s.row, { gap: 4, opacity: pressed ? 0.65 : 1 }]}
+      className="min-h-11 flex-row items-center gap-1 self-start active:opacity-70"
     >
-      <Text style={[s.small, { color: colors.blueDark, textDecorationLine: "underline" }]}>
-        {title}
-      </Text>
-      <ExternalLink size={12} color={colors.blueDark} />
+      <Text className="text-xs text-primary underline">{title}</Text>
+      <ExternalLink size={12} color={c.primary} />
     </Pressable>
   );
 }
@@ -69,45 +69,56 @@ function ChoiceButton({
   position: number;
   onChoose: (optionId: string) => void;
 }) {
+  const c = usePalette();
+  const off = disabled || pending;
   if (panel.type === "comparison") {
     const caption = /exhibit/i.test(panel.title) ? "Choose this exhibit" : "Choose this option";
     return (
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${caption}: ${option.label} (option ${position})`}
-        accessibilityState={{ disabled: disabled || pending, busy: pending, selected }}
-        disabled={disabled || pending}
+        accessibilityState={{ disabled: off, busy: pending, selected }}
+        disabled={off}
         onPress={() => onChoose(option.id)}
-        style={({ pressed }) => [
-          s.button,
-          { alignSelf: "flex-start", backgroundColor: colors.blue },
-          (disabled || pending) && { opacity: 0.5 },
-          pressed && { transform: [{ scale: 0.98 }] },
-        ]}
+        className={`min-h-11 flex-row items-center justify-center gap-2 rounded-xl bg-primary py-3 active:opacity-80 ${off ? "opacity-50" : ""}`}
       >
         {pending ? (
-          <ActivityIndicator size="small" color={colors.text} />
+          <ActivityIndicator size="small" color={c.primaryForeground} />
         ) : selected ? (
-          <Check size={15} color={colors.text} />
+          <Check size={15} color={c.primaryForeground} />
         ) : null}
-        <Text style={s.buttonText}>{caption}</Text>
+        <Text className="text-sm font-semibold text-primary-foreground">{caption}</Text>
       </Pressable>
     );
   }
   return (
-    <Button
-      small
-      disabled={disabled}
-      busy={pending}
-      icon={selected ? Check : undefined}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: off, busy: pending, selected }}
+      disabled={off}
       onPress={() => onChoose(option.id)}
+      className={`min-h-11 flex-row items-center gap-2 rounded-xl border px-4 py-3 active:opacity-80 ${selected ? "border-primary bg-accent" : "border-border bg-card"} ${off && !selected ? "opacity-50" : ""}`}
     >
-      {option.label}
-    </Button>
+      {pending ? (
+        <ActivityIndicator size="small" color={c.primary} />
+      ) : selected ? (
+        <Check size={15} color={c.primary} />
+      ) : null}
+      <Text className="text-sm font-medium text-foreground">{option.label}</Text>
+    </Pressable>
+  );
+}
+
+function Alert({ error }: { error: string }) {
+  return (
+    <View accessibilityRole="alert" className="p-3.5">
+      <Text className="text-sm leading-5 text-destructive">{error}</Text>
+    </View>
   );
 }
 
 export function JevToolCard({ result, loading }: { result: unknown; loading: boolean }) {
+  const c = usePalette();
   const interaction = useContext(JevInteractionContext);
   const [submittingId, setSubmittingId] = useState<string | null>(null);
   const [confirmedId, setConfirmedId] = useState<string | null>(null);
@@ -116,16 +127,16 @@ export function JevToolCard({ result, loading }: { result: unknown; loading: boo
   const pendingRef = useRef(false);
   if (loading) {
     return (
-      <View style={[s.row, { gap: 10, padding: 14 }]}>
-        <ActivityIndicator size="small" color={colors.blueDark} />
-        <Text style={s.muted}>Preparing choices…</Text>
+      <View className="flex-row items-center gap-2.5 p-3.5">
+        <ActivityIndicator size="small" color={c.primary} />
+        <Text className="text-sm text-muted-foreground">Preparing choices…</Text>
       </View>
     );
   }
 
   const parsed = parseJevResult(result);
-  if (!parsed) return <ErrorNotice error="The choices could not be displayed. Please retry." />;
-  if (parsed.error) return <ErrorNotice error={parsed.error} />;
+  if (!parsed) return <Alert error="The choices could not be displayed. Please retry." />;
+  if (parsed.error) return <Alert error={parsed.error} />;
   const panel = parsed.panel;
   if (!panel) return null;
 
@@ -188,19 +199,25 @@ export function JevToolCard({ result, loading }: { result: unknown; loading: boo
   }
 
   return (
-    <Card style={{ width: "100%", maxWidth: 440, padding: 17, gap: 13 }}>
-      <View style={{ gap: 5 }}>
-        <Text style={s.heading}>{panel.title}</Text>
-        {panel.mode === "sample" && <Text style={s.small}>Sample · scripted decisions</Text>}
-        {panel.mode === "live" && <Text style={s.small}>Live Jev · model decisions</Text>}
-        {preferredOption && !selectedId && (
-          <Text style={s.small}>Previous preference: {preferredOption.label}</Text>
+    <View className="w-full max-w-[440px] gap-3 rounded-2xl border border-border bg-card p-3.5">
+      <View className="gap-1">
+        <Text className="text-[15px] font-semibold text-foreground">{panel.title}</Text>
+        {panel.mode === "sample" && (
+          <Text className="text-xs text-muted-foreground">Sample · scripted decisions</Text>
         )}
-        {stale && <Text style={s.small}>Earlier choices</Text>}
-        {selectedId && <Text style={s.small}>Choice submitted</Text>}
+        {panel.mode === "live" && (
+          <Text className="text-xs text-muted-foreground">Live Jev · model decisions</Text>
+        )}
+        {preferredOption && !selectedId && (
+          <Text className="text-xs text-muted-foreground">
+            Previous preference: {preferredOption.label}
+          </Text>
+        )}
+        {stale && <Text className="text-xs text-muted-foreground">Earlier choices</Text>}
+        {selectedId && <Text className="text-xs text-success">Choice submitted</Text>}
       </View>
       {panel.type === "clarification" ? (
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        <View className="flex-row flex-wrap gap-2">
           {panel.options.map((option, index) => (
             <ChoiceButton
               key={option.id}
@@ -215,23 +232,25 @@ export function JevToolCard({ result, loading }: { result: unknown; loading: boo
           ))}
         </View>
       ) : (
-        <View style={{ gap: 10 }}>
+        <View className="gap-2.5">
           {panel.options.map((option, index) => (
             <View
               key={option.id}
-              style={{ borderRadius: 16, padding: 14, gap: 9, backgroundColor: "#F6F7F8" }}
+              className={`gap-2.5 rounded-xl border p-3.5 ${selectedId === option.id ? "border-primary bg-accent" : "border-border bg-muted"}`}
             >
-              <Text style={[s.text, { fontWeight: "600" }]}>{option.label}</Text>
+              <Text className="text-sm font-semibold text-foreground">{option.label}</Text>
               {!!option.details.length && (
-                <Text style={s.muted}>
+                <Text className="text-sm leading-5 text-muted-foreground">
                   {option.details.map((detail) => `• ${detail}`).join("\n")}
                 </Text>
               )}
-              <View style={{ gap: 5 }}>
-                {option.sources.map((source) => (
-                  <SourceLink key={`${option.id}-${source.url}`} {...source} />
-                ))}
-              </View>
+              {!!option.sources.length && (
+                <View>
+                  {option.sources.map((source) => (
+                    <SourceLink key={`${option.id}-${source.url}`} {...source} />
+                  ))}
+                </View>
+              )}
               <ChoiceButton
                 panel={panel}
                 option={option}
@@ -245,10 +264,14 @@ export function JevToolCard({ result, loading }: { result: unknown; loading: boo
           ))}
         </View>
       )}
-      <ErrorNotice error={submitError} />
+      {submitError ? (
+        <View accessibilityRole="alert">
+          <Text className="text-xs leading-4 text-destructive">{submitError}</Text>
+        </View>
+      ) : null}
       {failedOptionId && !selectedId && (
-        <Button
-          small
+        <Pressable
+          accessibilityRole="button"
           disabled={
             !retryChoiceAvailable(
               panel,
@@ -261,10 +284,11 @@ export function JevToolCard({ result, loading }: { result: unknown; loading: boo
             )
           }
           onPress={() => void choose(failedOptionId, true)}
+          className="min-h-11 items-center justify-center rounded-xl bg-muted px-3.5 py-2.5 active:opacity-80"
         >
-          Retry choice
-        </Button>
+          <Text className="text-sm font-medium text-foreground">Retry choice</Text>
+        </Pressable>
       )}
-    </Card>
+    </View>
   );
 }

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "@/components/ui/text";
 import DateFields from "./DateFields";
 import { isCompleteInstant, localDateTime, zonedInstant } from "./date-time";
-import { colors, s } from "./ui";
 export default function DateTimeEditor({
   label,
   value,
@@ -51,7 +51,9 @@ export default function DateTimeEditor({
     <View>
       <DateFields label={label} date={date} time={time} allDay={allDay} onChange={change} />
       {!!error && (
-        <Text style={[s.small, { color: colors.danger, marginBottom: 12 }]}>{error}</Text>
+        <Text accessibilityRole="alert" className="mb-3 text-xs text-destructive">
+          {error}
+        </Text>
       )}
     </View>
   );

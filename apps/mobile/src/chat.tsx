@@ -7,7 +7,7 @@ import {
 import { File as FsFile } from "expo-file-system";
 import { ArrowDown, RotateCcw, X } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { Composer } from "@/components/app/chat/composer";
 import { EmptyChat } from "@/components/app/chat/empty-chat";
@@ -42,7 +42,7 @@ import { loadPreference } from "./session-store";
 import { isMeaningfulTranscript } from "./speech-text";
 import { FileThreadCard, TaskThreadCard } from "./thread-artifacts";
 import { type Selection, useFuseThread } from "./threads";
-import { Button, Card, CheckRow, colors, ErrorNotice, s } from "./ui";
+import { Button, Card, CheckRow, ErrorNotice } from "./ui";
 import { VoiceMode } from "./voice";
 import { useWorkspace } from "./workspace";
 
@@ -162,14 +162,16 @@ function ServerToolCard({
     : undefined;
   if (task) return <TaskThreadCard task={task} />;
   return (
-    <Card style={{ padding: 16, gap: 10 }}>
-      <Text style={s.heading}>{loading ? `Saving ${name.toLowerCase()}…` : name}</Text>
+    <Card>
+      <UIText className="text-[15px] font-semibold text-foreground">
+        {loading ? `Saving ${name.toLowerCase()}…` : name}
+      </UIText>
       {parsed.success && parsed.data.error ? (
         <ErrorNotice error={parsed.data.error} />
       ) : (
-        <Text style={s.muted}>
+        <UIText className="text-sm text-muted-foreground">
           {loading ? "Waiting for the server." : "Open the workspace to see the saved result."}
-        </Text>
+        </UIText>
       )}
       <Button
         small
@@ -215,6 +217,28 @@ export function ChatScreen({
   // Last known scroll position and sizes, so a resize with no scroll event (a reply finishing,
   // a card collapsing, the keyboard) can still clear the "Latest messages" button.
   const scrollMetrics = useRef({ offset: 0, content: 0, viewport: 0 });
+  // Set when "Latest messages" starts its animated jump: the frames on the way down are not
+  // the reader scrolling away, so they must not bring the button back.
+  const jumpingToLatest = useRef(0);
+  function trackScroll(
+    e: {
+      contentOffset: { y: number };
+      contentSize: { height: number };
+      layoutMeasurement: { height: number };
+    },
+    settled = false,
+  ) {
+    scrollMetrics.current = {
+      offset: e.contentOffset.y,
+      content: e.contentSize.height,
+      viewport: e.layoutMeasurement.height,
+    };
+    const nearEnd = e.contentSize.height - e.contentOffset.y - e.layoutMeasurement.height < 100;
+    if (!nearEnd && !settled && Date.now() - jumpingToLatest.current < 800) return;
+    if (nearEnd || settled) jumpingToLatest.current = 0;
+    followLatest.current = nearEnd;
+    setAwayFromLatest(visible.length > 0 && !nearEnd);
+  }
   function clearAwayIfAtEnd() {
     const { offset, content, viewport } = scrollMetrics.current;
     if (followLatest.current || content - offset - viewport >= 100) return false;
@@ -431,17 +455,12 @@ export function ChatScreen({
           ref={list}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ gap: 18, paddingTop: 12, paddingBottom: 20, flexGrow: 1 }}
-          onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
-            scrollMetrics.current = {
-              offset: contentOffset.y,
-              content: contentSize.height,
-              viewport: layoutMeasurement.height,
-            };
-            const nearEnd = contentSize.height - contentOffset.y - layoutMeasurement.height < 100;
-            followLatest.current = nearEnd;
-            setAwayFromLatest(visible.length > 0 && !nearEnd);
-          }}
-          scrollEventThrottle={100}
+          onScroll={({ nativeEvent }) => trackScroll(nativeEvent)}
+          // A scroll that settles (a fling or the jump to the latest) reports its final position here,
+          // even when the throttled onScroll dropped the last frame.
+          onMomentumScrollEnd={({ nativeEvent }) => trackScroll(nativeEvent, true)}
+          onScrollEndDrag={({ nativeEvent }) => trackScroll(nativeEvent, true)}
+          scrollEventThrottle={32}
           onLayout={({ nativeEvent }) => {
             scrollMetrics.current.viewport = nativeEvent.layout.height;
             clearAwayIfAtEnd();
@@ -638,6 +657,7 @@ export function ChatScreen({
               onPress={() => {
                 followLatest.current = true;
                 setAwayFromLatest(false);
+                jumpingToLatest.current = Date.now();
                 list.current?.scrollToEnd({ animated: true });
               }}
               className="flex-row items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2 active:opacity-80"

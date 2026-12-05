@@ -1,9 +1,10 @@
 import { Check, Globe2, Hand, RotateCw } from "lucide-react-native";
 import { createContext, useContext, useEffect, useState } from "react";
-import { ActivityIndicator, AppState, Image, Text, View } from "react-native";
+import { ActivityIndicator, AppState, Image, Pressable, View } from "react-native";
 import { z } from "zod";
 import type { BrowserSession } from "../../../packages/domain/src";
-import { Button, Card, colors, ErrorNotice, s } from "./ui";
+import { Text } from "@/components/ui/text";
+import { usePalette } from "@/src/theme/palette";
 import { useWorkspace } from "./workspace";
 
 export const BrowserRunContext = createContext({ running: false, active: false });
@@ -42,6 +43,7 @@ export function BrowserToolCard({
   result: unknown;
   loading: boolean;
 }) {
+  const c = usePalette();
   const { api, workspace, open } = useWorkspace();
   const { running, active } = useContext(BrowserRunContext);
   const working = loading && active;
@@ -92,16 +94,14 @@ export function BrowserToolCard({
       ? "The browser did not return a page. Try your request again."
       : "";
   return (
-    <Card
-      style={{ padding: 13, backgroundColor: "#EEEEF0", gap: 12, width: "100%", maxWidth: 440 }}
-    >
-      <View style={[s.row, { gap: 10 }]}>
-        <View style={[s.iconBox, { width: 36, height: 36, borderRadius: 10 }]}>
-          <Globe2 size={21} color={colors.blueDark} />
+    <View className="w-full max-w-[440px] gap-3 rounded-2xl border border-border bg-card p-3.5">
+      <View className="flex-row items-center gap-2.5">
+        <View className="h-8 w-8 items-center justify-center rounded-xl bg-accent">
+          <Globe2 size={18} color={c.primary} />
         </View>
-        <View style={{ flex: 1, gap: 1 }}>
-          <Text style={[s.text, { fontWeight: "600" }]}>Browser</Text>
-          <Text numberOfLines={1} style={[s.small, { fontSize: 12 }]}>
+        <View className="flex-1">
+          <Text className="text-[15px] font-semibold text-foreground">Browser</Text>
+          <Text numberOfLines={1} className="text-xs text-muted-foreground">
             {working
               ? "Reading the page…"
               : loading
@@ -112,35 +112,32 @@ export function BrowserToolCard({
           </Text>
         </View>
         {working ? (
-          <ActivityIndicator size="small" color={colors.blueDark} />
+          <ActivityIndicator size="small" color={c.primary} />
         ) : visited ? (
-          <Check size={17} color="#47896C" accessibilityLabel="Page read" />
+          <Check size={17} color={c.primary} accessibilityLabel="Page read" />
         ) : null}
       </View>
       {preview ? (
         <Image
           accessibilityLabel={`Browser preview: ${visited?.title}`}
           source={{ uri: api.url(preview) }}
-          style={{ width: "100%", aspectRatio: 1.7, borderRadius: 12, backgroundColor: "#FFF" }}
+          className="aspect-[1.7] w-full rounded-xl bg-muted"
           resizeMode="contain"
           onError={() => setPreviewFailed(true)}
         />
       ) : (
-        <View style={{ backgroundColor: "#FAFAFB", borderRadius: 12, padding: 21, gap: 12 }}>
-          <Text numberOfLines={2} style={[s.text, { fontSize: 14 }]}>
+        <View className="gap-3 rounded-xl bg-muted p-4">
+          <Text numberOfLines={2} className="text-sm font-medium text-foreground">
             {visited?.title || siteLabel(url)}
           </Text>
           {working ? (
-            <View style={{ gap: 8 }}>
+            <View className="gap-2">
               {(["90%", "74%", "84%"] as const).map((width) => (
-                <View
-                  key={width}
-                  style={{ height: 7, width, borderRadius: 4, backgroundColor: "#E3E9ED" }}
-                />
+                <View key={width} style={{ width }} className="h-2 rounded bg-border" />
               ))}
             </View>
           ) : visited ? (
-            <Text style={s.small}>
+            <Text className="text-xs leading-4 text-muted-foreground">
               {browser && browser.url !== visited.url
                 ? "Page visited. The browser has moved on."
                 : browser?.status === "closed"
@@ -154,22 +151,32 @@ export function BrowserToolCard({
           ) : null}
         </View>
       )}
-      <ErrorNotice error={failure || error} />
+      {failure || error ? (
+        <View accessibilityRole="alert">
+          <Text className="text-xs leading-4 text-destructive">{failure || error}</Text>
+        </View>
+      ) : null}
       {!loading && visited && (
-        <Button
-          icon={Hand}
+        <Pressable
+          accessibilityRole="button"
           disabled={!browser || running}
           onPress={() => browser && open({ type: "browser", browser })}
-          style={{ backgroundColor: "#F9F9FA", minHeight: 38, paddingVertical: 8 }}
+          className={`min-h-11 flex-row items-center justify-center gap-2 rounded-xl bg-muted px-3.5 py-2.5 active:opacity-80 ${!browser || running ? "opacity-50" : ""}`}
         >
-          Take control
-        </Button>
+          <Hand size={15} color={c.foreground} />
+          <Text className="text-sm font-medium text-foreground">Take control</Text>
+        </Pressable>
       )}
       {!!error && (
-        <Button small icon={RotateCw} onPress={() => setRetry((attempt) => attempt + 1)}>
-          Reconnect preview
-        </Button>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setRetry((attempt) => attempt + 1)}
+          className="min-h-11 flex-row items-center justify-center gap-2 rounded-xl bg-muted px-3.5 py-2.5 active:opacity-80"
+        >
+          <RotateCw size={15} color={c.foreground} />
+          <Text className="text-sm font-medium text-foreground">Reconnect preview</Text>
+        </Pressable>
       )}
-    </Card>
+    </View>
   );
 }

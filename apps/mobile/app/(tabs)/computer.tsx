@@ -1,5 +1,6 @@
 import { router } from "expo-router";
 import {
+  ChevronDown,
   ChevronRight,
   FileText,
   FolderOpen,
@@ -12,6 +13,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, AppState, Pressable, View } from "react-native";
 import { BrowserCard } from "@/components/app/computer/browser-card";
+import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { Page } from "@/components/app/page";
 import { Input, InputField } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
@@ -81,6 +83,20 @@ export default function ComputerTab() {
     }
   }
   const browsers = [...workspace.browsers].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const live = browsers.filter((b) => b.status !== "closed");
+  const saved = browsers.filter((b) => b.status === "closed");
+  const [showSaved, setShowSaved] = useState(false);
+  const [deleting, setDeleting] = useState<BrowserSession>();
+  async function removeSession(browser: BrowserSession) {
+    setDeleting(undefined);
+    setError("");
+    try {
+      await api.request(`/api/browsers/${browser.id}`, undefined, "DELETE");
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
   return (
     <Page title="Computer">
       <View className="gap-5">
@@ -178,12 +194,48 @@ export default function ComputerTab() {
                 </Pressable>
               </View>
             </View>
-            {browsers.map((browser) => (
-              <BrowserCard key={browser.id} browser={browser} />
+            {live.map((browser) => (
+              <BrowserCard
+                key={browser.id}
+                browser={browser}
+                onDelete={() => setDeleting(browser)}
+              />
             ))}
+            {saved.length > 0 && (
+              <View className="gap-3">
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: showSaved }}
+                  onPress={() => setShowSaved(!showSaved)}
+                  className="flex-row items-center justify-between rounded-2xl border border-border bg-card px-4 py-3.5 active:opacity-80"
+                >
+                  <View>
+                    <Text className="text-[15px] font-medium text-foreground">
+                      Saved sessions · {saved.length}
+                    </Text>
+                    <Text className="text-xs text-muted-foreground">
+                      Closed, with their logins kept. Unused ones are cleared after two weeks.
+                    </Text>
+                  </View>
+                  {showSaved ? (
+                    <ChevronDown size={18} color={c.mutedForeground} />
+                  ) : (
+                    <ChevronRight size={18} color={c.mutedForeground} />
+                  )}
+                </Pressable>
+                {showSaved &&
+                  saved.map((browser) => (
+                    <BrowserCard
+                      key={browser.id}
+                      browser={browser}
+                      onDelete={() => setDeleting(browser)}
+                    />
+                  ))}
+              </View>
+            )}
             <Text className="text-sm leading-5 text-muted-foreground">
               {browsers.length
-                ? "Browsing sessions keep their own logins and downloads. Open one to take over, then return to your conversation."
+                ? "Each chat has its own browser. Sessions keep their logins and downloads, and close after 30 idle minutes."
                 : "Open a page here or ask your agent to research something. Its browsing sessions will appear here."}
             </Text>
           </View>
@@ -224,6 +276,14 @@ export default function ComputerTab() {
           </View>
         )}
       </View>
+      <ConfirmDialog
+        open={!!deleting}
+        title="Delete this browser session?"
+        detail="Its logins, cookies and downloads are removed. Saved PDFs you imported stay in Documents."
+        confirm="Delete"
+        onCancel={() => setDeleting(undefined)}
+        onConfirm={() => deleting && void removeSession(deleting)}
+      />
     </Page>
   );
 }

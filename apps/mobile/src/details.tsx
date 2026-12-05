@@ -25,7 +25,6 @@ import {
   Linking,
   Platform,
   Pressable,
-  Text,
   TextInput,
   View,
 } from "react-native";
@@ -43,35 +42,16 @@ import {
   type Mail,
   type ProposalInput,
 } from "../../../packages/domain/src";
-import { DelegateSheet, NotificationsSheet, TaskDetail } from "./agent-ui";
+import { DelegateSheet } from "./agent-ui";
 import BrowserConsole from "./BrowserConsole";
 import { browserAddress, browserSite } from "./browser-address";
-import { ComputerSheet } from "./computer";
 import DateTimeEditor from "./DateTimeEditor";
 import { localDateTime, zonedInstant } from "./date-time";
 import PdfReader from "./PdfReader";
-import {
-  Button,
-  Card,
-  CheckRow,
-  Chip,
-  colors,
-  dateLabel,
-  Empty,
-  ErrorNotice,
-  Field,
-  LinkRow,
-  resultSummary,
-  SectionHeading,
-  Sheet,
-  s,
-  timeLabel,
-} from "./ui";
+import { CheckRow, dateLabel, Empty, Field, LinkRow, resultSummary, Sheet, timeLabel } from "./ui";
 import { type Detail, useWorkspace } from "./workspace";
 export function Details({ detail }: { detail: Detail }) {
   const { close, navigate } = useWorkspace();
-  if (detail.type === "computer") return <ComputerSheet />;
-  if (detail.type === "task") return <TaskDetail taskId={detail.taskId} />;
   if (detail.type === "delegate")
     return (
       <DelegateSheet
@@ -80,7 +60,6 @@ export function Details({ detail }: { detail: Detail }) {
         milestoneId={detail.milestoneId}
       />
     );
-  if (detail.type === "notifications") return <NotificationsSheet />;
   if (detail.type === "mail") return <MailDetail mail={detail.mail} />;
   if (detail.type === "email") return <EmailEditor draft={detail.draft} />;
   if (detail.type === "event")
@@ -555,9 +534,9 @@ function EventEditor({
             allDay={allDay}
           />
           {allDay && (
-            <Text style={[s.small, { marginBottom: 15 }]}>
+            <UIText className="mb-4 text-xs text-muted-foreground">
               The end date is the day after the last day of your event.
-            </Text>
+            </UIText>
           )}
           <Field
             label="Time zone"

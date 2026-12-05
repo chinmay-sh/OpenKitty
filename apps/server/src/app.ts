@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { z } from "zod";
 import {
   calendarRangeSchema,
@@ -23,6 +24,13 @@ import { AppError } from "./errors.ts";
 import { Files } from "./files.ts";
 import { GoogleAuth } from "./google-auth.ts";
 import { rateLimit } from "./rate-limit.ts";
+import {
+  SpeechError,
+  speak,
+  speechCapabilities,
+  speechConfigFromEnv,
+  transcribe,
+} from "./speech/index.ts";
 import { newThread, SqlAgentRunner, type ThreadRecord } from "./threads.ts";
 import { WorkspaceService } from "./workspace.ts";
 
@@ -79,6 +87,8 @@ export async function createApp(
     if (error instanceof z.ZodError)
       return c.json({ error: error.issues.map((i) => i.message).join("; ") }, 422);
     if (error instanceof AppError) return c.json({ error: error.message }, error.status);
+    if (error instanceof SpeechError)
+      return c.json({ error: error.message }, error.status as ContentfulStatusCode);
     if (error.name === "PdfError" || error.name === "RecurringEventError")
       return c.json({ error: error.message }, 422);
     if (error instanceof SyntaxError) return c.json({ error: "Invalid request data" }, 400);
@@ -227,6 +237,27 @@ export async function createApp(
       newThread(main.threadId, { name: "Main", isMain: true }),
     );
     return c.json({ threadId: main.threadId, existing: true });
+  });
+  const speech = speechConfigFromEnv();
+  app.get("/api/capabilities", (c) => c.json({ speech: speechCapabilities(speech) }));
+  app.post("/api/voice/transcribe", async (c) => {
+    const body = z
+      .object({ audio: z.string().min(1), mime: z.string().regex(/^audio\/[\w.+-]+/) })
+      .parse(await c.req.json());
+    const text = await transcribe(
+      speech.stt,
+      Buffer.from(body.audio, "base64"),
+      body.mime,
+      c.req.raw.signal,
+    );
+    return c.json({ text });
+  });
+  app.post("/api/voice/speak", async (c) => {
+    const body = z
+      .object({ text: z.string().trim().min(1), voice: z.string().max(64).optional() })
+      .parse(await c.req.json());
+    const { audio, mime } = await speak(speech.tts, body.text, body.voice, c.req.raw.signal);
+    return c.body(audio as Uint8Array<ArrayBuffer>, 200, { "Content-Type": mime });
   });
   app.get("/api/threads", async (c) => {
     const query = z

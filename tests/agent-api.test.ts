@@ -127,6 +127,25 @@ test("threads can be listed, created, renamed, archived and deleted", async () =
   assert.equal((await call(`/api/threads/${id}`, "PATCH", { name: "gone" })).status, 404);
 });
 
+test("voice routes validate input and report speech capabilities", async () => {
+  const post = (path: string, body: unknown) =>
+    server.app.request(path, {
+      method: "POST",
+      headers: { ...headers(), "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const capabilities = await (
+    await server.app.request("/api/capabilities", { headers: headers() })
+  ).json();
+  assert.ok("stt" in capabilities.speech && "tts" in capabilities.speech);
+  assert.equal(
+    (await post("/api/voice/transcribe", { audio: "AAAA", mime: "text/html" })).status,
+    422,
+  );
+  assert.equal((await post("/api/voice/speak", { text: "" })).status, 422);
+  assert.equal((await server.app.request("/api/voice/speak", { method: "POST" })).status, 401);
+});
+
 test("task detail and controls stay scoped to the authenticated owner", async () => {
   const task = await read<AgentTask>(
     "/tasks",

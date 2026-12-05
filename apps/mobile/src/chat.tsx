@@ -40,6 +40,7 @@ import { DesktopToolCard } from "./desktop-tool-card";
 import { useDictation } from "./dictation";
 import { confirmedJevSelection, displayJevUserMessage, latestJevPanelId } from "./jev-actions";
 import { JevInteractionContext, JevToolCard } from "./jev-tool-card";
+import { isDeviceRecognitionUnavailable, useLiveDictation } from "./live-dictation";
 import { MailToolCard } from "./mail-tool-card";
 import { SearchToolCard } from "./search-tool-card";
 import { loadPreference } from "./session-store";
@@ -259,6 +260,24 @@ export function ChatScreen({
   const dictation = useDictation({
     onText: (text) => setDraft((d) => (d.trim() ? `${d.trimEnd()} ${text}` : text)),
     onError: setError,
+  });
+  // Live dictation types into the draft as the user speaks; the draft as it was
+  // before the mic press is kept as a base the transcript is appended to.
+  const dictationBase = useRef("");
+  const live = useLiveDictation({
+    onPartial: (transcript) => {
+      const base = dictationBase.current.trimEnd();
+      setDraft(transcript && base ? `${base} ${transcript}` : transcript || base);
+    },
+    onError: (message, code) => {
+      if (isDeviceRecognitionUnavailable(code)) {
+        // This device can't run its own recognizer; transcribe on the server instead.
+        setError("Live voice typing isn't available on this device; using the server instead.");
+        if (!dictation.recording && !dictation.transcribing) dictation.toggle();
+        return;
+      }
+      setError(message);
+    },
   });
 
   // The mic-button mode is a device preference, read here so the button reflects
@@ -495,6 +514,7 @@ export function ChatScreen({
   }
   function send() {
     if (!sendText(draft.trim())) return;
+    if (live.listening) live.cancel();
     setDraft("");
     setInputHeight(44);
     setAttachments([]);
@@ -504,18 +524,35 @@ export function ChatScreen({
    * The mic button opens the live voice conversation, or dictates into the draft
    * when the voiceInput preference says so. While dictating it stops the
    * recording; otherwise the preference is re-read (it is cheap) so a change in
-   * Settings applies without remounting the chat.
+   * Settings applies without remounting the chat. The dictation engine — the
+   * device's own recognizer, or the server — is re-read the same way.
    */
   async function pressMic() {
     if (dictation.recording || dictation.transcribing) {
       dictation.toggle();
       return;
     }
+    if (live.listening) {
+      live.toggle();
+      return;
+    }
     const preference = await loadPreference("voiceInput").catch(() => null);
     const mode = preference === "dictation" ? "dictation" : "conversation";
     setVoiceInput(mode);
-    if (mode === "dictation") dictation.toggle();
-    else setVoiceOpen(true);
+    if (mode !== "dictation") {
+      setVoiceOpen(true);
+      return;
+    }
+    const engine = await loadPreference("dictationEngine").catch(() => null);
+    if (engine !== "server" && live.available) {
+      // Words appear as they are spoken; the draft said before the press stays in front.
+      dictationBase.current = draft;
+      live.toggle();
+      return;
+    }
+    if (engine !== "server")
+      setError("Live voice typing isn't available on this device; using the server instead.");
+    dictation.toggle();
   }
   const messages = agent.messages || [];
   // Voice mode reads the assistant's latest textual reply out loud.
@@ -536,7 +573,8 @@ export function ChatScreen({
     .filter((call) => call.function.name === "use_desktop")
     .at(-1)?.id;
   const replying = busy || agent.isRunning;
-  const micLabel = dictation.recording
+  const dictating = dictation.recording || live.listening;
+  const micLabel = dictating
     ? "Stop dictation"
     : voiceInput === "dictation"
       ? "Dictate a message"
@@ -1036,21 +1074,13 @@ export function ChatScreen({
                   borderRadius: 24,
                   alignItems: "center",
                   justifyContent: "center",
-                  backgroundColor: dictation.recording
-                    ? "#D93025"
-                    : pressed
-                      ? colors.sky
-                      : "transparent",
+                  backgroundColor: dictating ? "#D93025" : pressed ? colors.sky : "transparent",
                 })}
               >
                 {dictation.transcribing ? (
                   <ActivityIndicator color={colors.blueDark} />
                 ) : (
-                  <Mic
-                    size={23}
-                    strokeWidth={1.8}
-                    color={dictation.recording ? "#FFF" : colors.blueDark}
-                  />
+                  <Mic size={23} strokeWidth={1.8} color={dictating ? "#FFF" : colors.blueDark} />
                 )}
               </Pressable>
             )}

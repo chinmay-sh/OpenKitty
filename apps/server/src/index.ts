@@ -9,7 +9,7 @@ const db = await createStore({
   databaseUrl: config.databaseUrl,
 });
 await db.recoverInterruptedActions();
-const { app, agent } = await createApp(db, config);
+const { app, agent, injectWebSocket } = await createApp(db, config);
 if (config.taskWorkerEnabled) agent.start();
 if (config.accessKeyFile)
   console.log(
@@ -19,6 +19,7 @@ if (config.accessKeyFile)
 const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, () =>
   console.log(`OpenKitty ${config.mode} API ready at ${config.publicUrl}`),
 );
+injectWebSocket(server);
 const shutdown = () => {
   server.close(() => {
     void agent

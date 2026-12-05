@@ -100,6 +100,20 @@ Add remote MCP servers (streamable HTTP or SSE) in the app under **Apps → Cust
 
 ## Voice
 
+### Voice typing in the app
+
+With **Settings & security → "Voice button types instead of talking"** on, the mic types what you say into the message box. The **voice typing engine** decides how:
+
+| Engine | How it works |
+| --- | --- |
+| Auto (default) | Gemini Live when the server has `GEMINI_LIVE_API_KEY`, otherwise Phone + server pass. |
+| Gemini Live | Streams your voice to Gemini Live through the server; words appear as you speak. Needs `GEMINI_LIVE_API_KEY` (a Google AI Studio key; `GEMINI_LIVE_MODEL` defaults to `gemini-3.5-transcribe-live`). |
+| Phone + server pass | Your phone's speech recognizer types live; when you stop, the server's speech-to-text model (`STT_MODEL`) re-transcribes the same audio and replaces the text if it heard something. |
+| Phone only | Live typing with the phone's recognizer only. |
+| Server only | Records, then the server transcribes when you stop. |
+
+### Providers
+
 Speech-to-text and text-to-speech are configured separately in `.env`:
 
 - `STT_PROVIDER` / `TTS_PROVIDER`: `openai-compatible` | `gemini` | `deepgram` | `device` (TTS only: the phone speaks the reply) | `off`

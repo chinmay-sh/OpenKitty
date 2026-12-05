@@ -35,6 +35,13 @@
         }
       ],
       [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "OpenKitty uses the microphone for voice typing and conversations.",
+          "speechRecognitionPermission": "OpenKitty uses speech recognition to type what you say."
+        }
+      ],
+      [
         "expo-build-properties",
         {
           "android": {

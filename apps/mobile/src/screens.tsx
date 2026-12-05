@@ -1480,6 +1480,54 @@ function VoiceInputRow() {
         conversation.
       </Text>
       {!!error && <Text style={[s.small, { color: colors.danger }]}>{error}</Text>}
+      {dictation && <DictationEngineRow />}
+    </View>
+  );
+}
+
+/** Chooses the dictation engine: the phone's own speech recognizer, or OpenKitty's server. */
+function DictationEngineRow() {
+  const [live, setLive] = useState(true);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    void loadPreference("dictationEngine").then((value) => {
+      if (active) setLive(value !== "server");
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  async function change(next: boolean) {
+    const previous = live;
+    setLive(next);
+    setError("");
+    try {
+      await savePreference("dictationEngine", next ? "live" : "server");
+    } catch (e) {
+      // Keep the switch honest about what is actually stored on the device.
+      setLive(previous);
+      setError(
+        `Live typing setting could not be saved: ${e instanceof Error ? e.message : String(e)}`,
+      );
+    }
+  }
+  return (
+    <View style={{ marginTop: 11, gap: 5 }}>
+      <View style={[s.between, { gap: 15 }]}>
+        <Text style={[s.muted, { flex: 1 }]}>Live typing (on-device)</Text>
+        <Switch
+          accessibilityLabel="Live typing (on-device)"
+          value={live}
+          onValueChange={(value) => void change(value)}
+          trackColor={{ false: "#D8DBDE", true: colors.blueDark }}
+        />
+      </View>
+      <Text style={s.small}>
+        On: words appear as you speak, using your phone's speech recognition. Off: OpenKitty's
+        server transcribes when you stop (uses STT_MODEL).
+      </Text>
+      {!!error && <Text style={[s.small, { color: colors.danger }]}>{error}</Text>}
     </View>
   );
 }

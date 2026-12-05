@@ -1,6 +1,7 @@
 import "./config.ts";
 import { randomUUID } from "node:crypto";
 import { serveStatic } from "@hono/node-server/serve-static";
+import { createNodeWebSocket } from "@hono/node-ws";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
@@ -32,6 +33,7 @@ import {
   speechConfigFromEnv,
   transcribe,
 } from "./speech/index.ts";
+import { createLiveRelay, liveConfigFromEnv } from "./speech/live.ts";
 import { newThread, SqlAgentRunner, type ThreadRecord } from "./threads.ts";
 import { WorkspaceService } from "./workspace.ts";
 
@@ -66,6 +68,7 @@ export async function createApp(
   const runner = new SqlAgentRunner(db);
   const runtime = makeRuntime(config, agent, auth, runner);
   const app = new Hono<{ Variables: { owner: string } }>();
+  const { injectWebSocket, upgradeWebSocket } = createNodeWebSocket({ app });
   const origins = new Set([...config.allowedOrigins, new URL(config.publicUrl).origin]);
   app.use("*", async (c, next) => {
     const origin = c.req.header("origin");
@@ -154,6 +157,8 @@ export async function createApp(
     );
   });
   app.use("/api/*", async (c, next) => {
+    // The live voice socket authenticates with its first message instead (no headers on WebSockets).
+    if (c.req.path === "/api/voice/live") return next();
     // A signed URL grants only the requests its page makes: reads, and the console's input.
     const method = c.req.method === "HEAD" ? "GET" : c.req.method;
     const signedRoute =
@@ -323,7 +328,27 @@ export async function createApp(
     return c.json({ threadId: main.threadId, existing: true });
   });
   const speech = speechConfigFromEnv();
-  app.get("/api/capabilities", (c) => c.json({ speech: speechCapabilities(speech) }));
+  const live = liveConfigFromEnv();
+  app.get("/api/capabilities", (c) =>
+    c.json({ speech: { ...speechCapabilities(speech), live: live.apiKey ? "gemini" : null } }),
+  );
+  app.get(
+    "/api/voice/live",
+    upgradeWebSocket(() => {
+      let relay: ReturnType<typeof createLiveRelay> | undefined;
+      return {
+        onOpen: (_event, socket) => {
+          relay = createLiveRelay(live, socket, {
+            authorize: (header) => auth.owner(header),
+            onAudioSeconds: (owner, seconds) =>
+              void agent.usage.record(owner, { audioSeconds: seconds }).catch(() => {}),
+          });
+        },
+        onMessage: (event) => void relay?.message(String(event.data)),
+        onClose: () => relay?.close(),
+      };
+    }),
+  );
   app.get("/api/usage", async (c) => c.json(await agent.usage.get(c.get("owner"))));
   app.post("/api/voice/transcribe", async (c) => {
     const body = z
@@ -548,5 +573,5 @@ export async function createApp(
     app.get("/", (c) =>
       c.json({ name: "OpenKitty", app: "http://localhost:8081", health: "/api/health" }),
     );
-  return { app, auth, files, actions, workspace, agent, computer };
+  return { app, auth, files, actions, workspace, agent, computer, injectWebSocket };
 }

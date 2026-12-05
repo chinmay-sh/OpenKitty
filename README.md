@@ -94,6 +94,7 @@ Everything is optional and goes in `.env` (the full list with comments is in [`.
 | `OPENKITTY_ACCESS_KEY` | Choose your own access key instead of the generated one. |
 | `DATABASE_URL` | `postgres://…` or `mysql://…?allowPublicKeyRetrieval=true` instead of the built-in SQLite. |
 | `STT_PROVIDER`, `TTS_PROVIDER` (+ `_BASE_URL`, `_API_KEY`, `_MODEL`) | Voice providers: `openai-compatible`, `gemini`, `deepgram`, `device`, `off`. |
+| `GEMINI_LIVE_API_KEY` | Real-time voice typing through Gemini Live (otherwise the phone's recognizer types live, with an optional server pass for accuracy). Pick the engine in **Settings & security**. |
 | `OPENKITTY_DAILY_LIMIT` | Daily usage budget in units (default 2000, `0` = off). |
 | `OPENKITTY_BIND`, `OPENKITTY_PORT` | Where the server listens on your machine (default `127.0.0.1:8787`). |
 | `TINYFISH_API_KEY` | Web search through TinyFish instead of Parallel. |

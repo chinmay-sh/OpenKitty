@@ -1362,8 +1362,8 @@ export function ConnectionsScreen({ query = "" }: { query?: string }) {
                 }
               />
               <SettingsLine
-                label="Rich Threads"
-                value={w.runtime.richThreads ? "CopilotKit Intelligence" : "Not connected"}
+                label="Chat history"
+                value="Stored on your server"
               />
               <Button
                 small

@@ -25,7 +25,17 @@
       "expo-secure-store",
       [
         "expo-audio",
-        { "microphonePermission": "OpenKitty uses the microphone for voice conversations." }
+        {
+          "microphonePermission": "OpenKitty uses the microphone for voice conversations."
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
       ]
     ]
   }

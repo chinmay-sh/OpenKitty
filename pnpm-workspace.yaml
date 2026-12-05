@@ -18,6 +18,7 @@ overrides:
   'image-size': '2.0.4'
 
 patchedDependencies:
+  '@copilotkit/react-native@1.70.1': patches/@copilotkit__react-native@1.70.1.patch
   metro@0.83.3: patches/metro@0.83.3.patch
 
 # Flat node_modules: React Native native builds on Windows exceed 260-character paths in a nested store.

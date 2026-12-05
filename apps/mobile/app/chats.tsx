@@ -69,13 +69,20 @@ export default function ChatsScreen() {
       setError(e instanceof Error ? e.message : String(e));
     }
   }
-  /** Picking a chat opens it: back to the Chat tab, however this screen was reached. */
+  /**
+   * Picking a chat opens it. Going back reuses the existing tabs (the Chats screen is pushed from
+   * the chat header); never mount a second copy of them, or two chat views would register the
+   * same conversation with CopilotKit, which throws.
+   */
   function toChat() {
-    router.dismissTo("/");
+    if (router.canGoBack()) router.back();
+    else router.replace("/");
   }
   function openChat(id: string, existing = true) {
-    select({ id, existing });
+    // Leave first, then switch: changing the selection re-renders the navigator, and a back
+    // request made in the same moment was being dropped (the chat ticked but stayed here).
     toChat();
+    setTimeout(() => select({ id, existing }), 0);
   }
   const saved = threads.threads.filter((t) => t.id !== mainId && t.archived === archived);
   // Chats started in this app but not saved on the server yet.
@@ -94,8 +101,8 @@ export default function ChatsScreen() {
                   accessibilityLabel="New side chat"
                   hitSlop={8}
                   onPress={() => {
-                    start();
                     toChat();
+                    setTimeout(start, 0);
                   }}
                   className="h-10 flex-row items-center gap-1 rounded-full bg-primary px-3.5"
                 >

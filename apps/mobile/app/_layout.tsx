@@ -16,6 +16,9 @@ import { WorkspaceProvider } from "@/src/state/workspace-provider";
 import { loadPreference } from "@/src/session-store";
 import { setThemeMode, usePalette, useThemeMode } from "@/src/theme/palette";
 
+// A screen that throws while rendering shows an error with a retry instead of closing the app.
+export { ErrorBoundary } from "expo-router";
+
 export default function RootLayout() {
   const mode = useThemeMode();
   useEffect(() => {

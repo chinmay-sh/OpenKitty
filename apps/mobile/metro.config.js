@@ -1,3 +1,5 @@
+// Bundle from this app, not the monorepo root: native builds pass a relative entry file (index.js).
+process.env.EXPO_NO_METRO_WORKSPACE_ROOT ??= "1";
 const { getDefaultConfig } = require("expo/metro-config");
 const config = getDefaultConfig(__dirname);
 const path = require("node:path");

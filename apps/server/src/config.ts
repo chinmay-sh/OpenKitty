@@ -60,6 +60,8 @@ export interface Config {
   e2bApiKey?: string;
   allowedOrigins: string[];
   trustProxy?: boolean;
+  /** Exported Expo web app served at / (set in the Docker image). */
+  webDir?: string;
 }
 
 export type ComputerProvider = "docker" | "e2b-desktop";
@@ -169,6 +171,7 @@ export function readConfig(): Config {
     // Only trust X-Forwarded-For/X-Real-IP when the deployment is known to sit
     // behind a proxy that sets them; otherwise a direct caller can spoof them.
     trustProxy: process.env.TRUST_PROXY === "true",
+    webDir: process.env.WEB_DIR?.trim() || undefined,
   };
   if (
     mode === "live" &&

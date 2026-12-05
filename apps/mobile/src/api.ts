@@ -1,8 +1,15 @@
 import { Platform } from "react-native";
 import { readApiPayload } from "./api-response";
 
+// The web app served by the API itself (Docker, tunnels) talks to its own origin;
+// the Expo dev server on :8081 talks to a local API.
+const sameOrigin =
+  Platform.OS === "web" && typeof location !== "undefined" && location.port !== "8081"
+    ? location.origin
+    : undefined;
 export const DEFAULT_API_URL = (
   process.env.EXPO_PUBLIC_API_URL ||
+  sameOrigin ||
   (Platform.OS === "android" ? "http://10.0.2.2:8787" : "http://localhost:8787")
 ).replace(/\/$/, "");
 /** Live binding: importers read the current server, which the sign-in screen can change. */

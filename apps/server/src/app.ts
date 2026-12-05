@@ -1,5 +1,6 @@
 import "./config.ts";
 import { randomUUID } from "node:crypto";
+import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
@@ -434,17 +435,50 @@ export async function createApp(
     const response = await runtime.fetch(c.req.raw);
     // Runtime 1.70 emits SSE strings; a WHATWG Response body requires byte chunks.
     const encoder = new TextEncoder();
+    const streaming = response.headers.get("content-type")?.includes("text/event-stream");
+    let timer: ReturnType<typeof setInterval> | undefined;
+    let atEventBoundary = true;
     const body = response.body?.pipeThrough(
-      new TransformStream({
+      new TransformStream<string | Uint8Array, Uint8Array>({
+        start(controller) {
+          // Tunnels drop idle connections (Cloudflare after ~100 s), so long tool calls get an
+          // SSE comment line every 15 s; clients ignore comments.
+          if (streaming)
+            timer = setInterval(() => {
+              if (!atEventBoundary) return;
+              try {
+                controller.enqueue(encoder.encode(": ping\n\n"));
+              } catch {
+                clearInterval(timer);
+              }
+            }, 15_000);
+        },
         transform(chunk, controller) {
-          controller.enqueue(typeof chunk === "string" ? encoder.encode(chunk) : chunk);
+          if (typeof chunk !== "string") return controller.enqueue(chunk);
+          atEventBoundary = chunk.endsWith("\n\n");
+          controller.enqueue(encoder.encode(chunk));
+        },
+        flush() {
+          clearInterval(timer);
         },
       }),
     );
-    return new Response(body, { status: response.status, headers: response.headers });
+    const headers = new Headers(response.headers);
+    if (streaming) headers.set("X-Accel-Buffering", "no");
+    return new Response(body, { status: response.status, headers });
   });
-  app.get("/", (c) =>
-    c.json({ name: "OpenFuse", app: "http://localhost:8081", health: "/api/health" }),
-  );
+  if (config.webDir) {
+    const webDir = config.webDir;
+    app.use("/*", serveStatic({ root: webDir }));
+    // Client-side routes fall back to the app shell; unknown API paths stay 404.
+    app.get("*", async (c, next) =>
+      c.req.path.startsWith("/api/")
+        ? next()
+        : serveStatic({ root: webDir, path: "index.html" })(c, next),
+    );
+  } else
+    app.get("/", (c) =>
+      c.json({ name: "OpenKitty", app: "http://localhost:8081", health: "/api/health" }),
+    );
   return { app, auth, files, actions, workspace, agent, computer };
 }

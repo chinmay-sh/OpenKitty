@@ -1,0 +1,42 @@
+# Version control, CI and editor state
+.git
+.github
+.vscode
+.idea
+
+# Dependencies at any level — installed inside the image
+node_modules
+**/node_modules
+
+# Build output at any level — built inside the image
+dist
+**/dist
+build
+**/build
+*.tsbuildinfo
+
+# Secrets and local machine state — never bake into an image
+.env
+.env.*
+.openfuse
+.openkitty
+.openmuse
+.expo
+
+# Native mobile projects are built on a host machine, not in this image
+apps/mobile/android
+apps/mobile/ios
+
+# Not part of the image build: repo tests, docs, compose infra, computer image
+tests
+docs
+infra
+apps/computer
+
+# Coverage and misc artifacts
+coverage
+**/coverage
+artifacts
+.DS_Store
+Thumbs.db
+*.log

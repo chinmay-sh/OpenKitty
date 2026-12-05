@@ -1,0 +1,154 @@
+# OpenKitty self-hosting. Copy .env.example to .env first and adjust it.
+#
+# Default (no profile): `docker compose up --build -d` starts only the API, bound
+# to http://127.0.0.1:8787. By default it uses its embedded SQLite database stored
+# in the openkitty-data volume (/data); set DATABASE_URL in .env to switch to
+# Postgres or MySQL and start the matching profile below alongside it.
+#
+# Optional services are enabled with --profile, e.g.
+#   docker compose --profile browser --profile postgres up --build -d
+# Available profiles: postgres, mysql, browser, cloudflare, tailscale.
+#
+# The API listens beyond loopback inside the container, so it runs in live mode:
+# .env needs WORKSPACE_MODE=live, OPENKITTY_ACCESS_KEY and TOKEN_ENCRYPTION_KEY.
+
+name: openkitty
+
+services:
+  openkitty:
+    build: .
+    # Pass .env into the container (see the live-mode note above).
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Bind inside the container; only the host side of the mapping below is
+      # public. Pinned here so a HOST/PORT from .env cannot break the mapping.
+      HOST: 0.0.0.0
+      PORT: 8787
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - openkitty-data:/data
+    restart: unless-stopped
+    init: true
+    # Optional: wait for the database when the postgres/mysql profile is active.
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+      mysql:
+        condition: service_healthy
+        required: false
+
+  # Optional Postgres. Start with: docker compose --profile postgres up -d
+  # Then set DATABASE_URL=postgres://openkitty:openkitty@postgres:5432/openkitty
+  # in .env and restart the openkitty service to leave embedded SQLite behind.
+  postgres:
+    profiles: [postgres]
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: openkitty
+      POSTGRES_PASSWORD: openkitty
+      POSTGRES_DB: openkitty
+    volumes:
+      - openkitty-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U openkitty -d openkitty"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Optional MySQL. Start with: docker compose --profile mysql up -d
+  # Then set DATABASE_URL=mysql://openkitty:openkitty@mysql:3306/openkitty?allowPublicKeyRetrieval=true
+  # (MySQL 8 password auth over the private compose network without TLS needs that flag).
+  # in .env and restart the openkitty service. The app only ever connects as the
+  # openkitty user; root gets a random password at first start instead of a
+  # baked-in default (set MYSQL_ROOT_PASSWORD yourself if you need root access).
+  mysql:
+    profiles: [mysql]
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: openkitty
+      MYSQL_USER: openkitty
+      MYSQL_PASSWORD: openkitty
+      MYSQL_RANDOM_ROOT_PASSWORD: "true"
+    volumes:
+      - openkitty-mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Optional hardened browser worker (moved from infra/compose.yaml). No host
+  # port is published: it is reachable only on the compose network. Set
+  # BROWSER_WORKER_URL=http://browser:8790 in .env, with the same WORKER_TOKEN
+  # on the API and this worker.
+  browser:
+    profiles: [browser]
+    build:
+      context: ./apps/worker
+    init: true
+    restart: unless-stopped
+    environment:
+      WORKER_HOST: 0.0.0.0
+      WORKER_TOKEN: ${WORKER_TOKEN:-} # required with this profile: 32+ random characters
+    volumes:
+      - browser-profiles:/data
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    shm_size: 256mb
+    mem_limit: 2g
+    pids_limit: 256
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8790/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  # Optional Cloudflare Tunnel. In the Cloudflare Zero Trust dashboard create a
+  # tunnel, set its public hostname's service to http://openkitty:8787, and copy
+  # the tunnel token to TUNNEL_TOKEN in .env. Then set
+  # PUBLIC_API_URL=https://<your-hostname> and TRUST_PROXY=true in .env.
+  cloudflared:
+    profiles: [cloudflare]
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-} # required with this profile
+    depends_on:
+      - openkitty
+    restart: unless-stopped
+
+  # Optional Tailscale exposure. After the node joins the tailnet, it serves
+  # HTTPS on https://openkitty.<tailnet>.ts.net (config in
+  # infra/tailscale/serve.json). Set PUBLIC_API_URL=https://openkitty.<tailnet>.ts.net
+  # and TRUST_PROXY=true in .env, then restart the openkitty service.
+  tailscale:
+    profiles: [tailscale]
+    image: tailscale/tailscale:latest
+    hostname: openkitty
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-} # required with this profile
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+      TS_USERSPACE: "true"
+    volumes:
+      - openkitty-tailscale:/var/lib/tailscale
+      - ./infra/tailscale:/config:ro
+    restart: unless-stopped
+
+volumes:
+  openkitty-data:
+  openkitty-postgres:
+  openkitty-mysql:
+  browser-profiles:
+  openkitty-tailscale:

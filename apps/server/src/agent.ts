@@ -2,7 +2,6 @@ import "./config.ts";
 import { HttpAgent } from "@ag-ui/client";
 import {
   type AgentsFactory,
-  type CopilotKitIntelligence,
   CopilotRuntime,
   createCopilotHonoHandler,
 } from "@copilotkit/runtime/v2";
@@ -29,7 +28,6 @@ export function makeRuntime(
   config: Config,
   service: AgentService,
   auth: Auth,
-  intelligence: CopilotKitIntelligence,
 ) {
   // Built on first use, then shared so live mode reuses one TypeSafe client across requests.
   let jevAdapter: JevAdapter | undefined;
@@ -57,14 +55,6 @@ export function makeRuntime(
   });
   const runtime = new CopilotRuntime({
     agents,
-    intelligence,
-    // The shared CopilotKit sink carries this tag onto existing PostHog events.
-    telemetryProperties: { accessibility_title: "OpenFuse" },
-    identifyUser: async (request) => ({
-      id: await auth.owner(request.headers.get("authorization") ?? undefined),
-      name: "OpenFuse user",
-    }),
-    generateThreadNames: false,
   });
   return createCopilotHonoHandler({ runtime, basePath: "/api/copilotkit" });
 }

@@ -256,23 +256,28 @@ export async function createApp(
   });
   const speech = speechConfigFromEnv();
   app.get("/api/capabilities", (c) => c.json({ speech: speechCapabilities(speech) }));
+  app.get("/api/usage", async (c) => c.json(await agent.usage.get(c.get("owner"))));
   app.post("/api/voice/transcribe", async (c) => {
     const body = z
       .object({ audio: z.string().min(1), mime: z.string().regex(/^audio\/[\w.+-]+/) })
       .parse(await c.req.json());
-    const text = await transcribe(
-      speech.stt,
-      Buffer.from(body.audio, "base64"),
-      body.mime,
-      c.req.raw.signal,
-    );
+    await agent.usage.assertWithinLimit(c.get("owner"));
+    const audio = Buffer.from(body.audio, "base64");
+    const text = await transcribe(speech.stt, audio, body.mime, c.req.raw.signal);
+    // Compressed speech is roughly 16 kB per second.
+    await agent.usage.record(c.get("owner"), { audioSeconds: audio.byteLength / 16000 });
     return c.json({ text });
   });
   app.post("/api/voice/speak", async (c) => {
     const body = z
       .object({ text: z.string().trim().min(1), voice: z.string().max(64).optional() })
       .parse(await c.req.json());
+    await agent.usage.assertWithinLimit(c.get("owner"));
     const { audio, mime } = await speak(speech.tts, body.text, body.voice, c.req.raw.signal);
+    // About 2.5 spoken words per second.
+    await agent.usage.record(c.get("owner"), {
+      audioSeconds: body.text.split(/\s+/).length / 2.5,
+    });
     return c.body(audio as Uint8Array<ArrayBuffer>, 200, { "Content-Type": mime });
   });
   app.get("/api/threads", async (c) => {

@@ -36,6 +36,8 @@ export class TaskWorker {
       leaseMs?: number;
       pollMs?: number;
       settled?: (owner: string, task: AgentTask) => Promise<void>;
+      /** True while an owner's background work is on hold, e.g. after the daily usage cap. */
+      paused?: (owner: string) => Promise<boolean>;
     } = {},
   ) {}
   private now() {
@@ -85,8 +87,14 @@ export class TaskWorker {
             t.status === "waiting_approval"),
       );
       const eligible = [];
+      const paused = new Map<string, boolean>();
       for (const record of due) {
         if (this.inFlight.size + eligible.length >= 3) break;
+        if (this.options.paused && record.value.status !== "waiting_approval") {
+          if (!paused.has(record.owner))
+            paused.set(record.owner, await this.options.paused(record.owner));
+          if (paused.get(record.owner)) continue;
+        }
         if (record.value.status === "waiting_approval") {
           const action = record.value.actionId
             ? await this.db.get<{ status: string; expiresAt?: string }>(

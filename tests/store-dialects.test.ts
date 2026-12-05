@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { contains, createStore, databaseTarget } from "../apps/server/src/db.ts";
+import { Usage } from "../apps/server/src/usage.ts";
 
 test("contains() follows Postgres jsonb @> semantics", () => {
   assert.ok(contains({ a: 1, b: { c: 2, d: 3 } }, { b: { c: 2 } }));
@@ -159,6 +160,12 @@ for (const databaseUrl of urls) {
       assert.equal(await store.take(o, "settings", "main"), null);
       await store.remove(o, "tasks", "t1");
       assert.equal(await store.get(o, "tasks", "t1"), null);
+
+      await store.db.deleteFrom("usage").execute();
+      const usage = new Usage(store, 10);
+      await usage.record(o, { tokensOut: 1000 });
+      await usage.record(o, { tokensOut: 1000 });
+      assert.equal((await usage.get(o)).used, 8, "usage upserts add up");
 
       const big = "x".repeat(200_000);
       await store.put(o, "files", { id: "big", big });

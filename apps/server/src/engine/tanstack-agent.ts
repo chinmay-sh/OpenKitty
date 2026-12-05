@@ -19,6 +19,7 @@ import { type OpenAIChatModel, openaiChatCompletions, openaiText } from "@tansta
 import { map, mergeMap, type Observable } from "rxjs";
 import { z } from "zod";
 import { MODEL_MAX_RETRIES } from "../config.ts";
+import { backgroundFailure } from "../log.ts";
 
 // Same "provider/model" strings, env vars and base URL formats as the AI SDK resolver in
 // @copilotkit/runtime. Each provider SDK retries transient failures up to MODEL_MAX_RETRIES times.
@@ -120,6 +121,8 @@ export function tanstackAgent(options: {
   shouldContinue?: () => boolean;
   /** Said when the step limit, not the model, ends a run; otherwise the reply just stops. */
   stepLimitNote?: string;
+  /** Daily usage cap: checked before the model runs; token usage is recorded as it is reported. */
+  meter?: { before: () => Promise<void>; record: (usage: unknown) => Promise<void> };
 }) {
   const agent = new BuiltInAgent({
     type: "tanstack",
@@ -137,24 +140,26 @@ export function tanstackAgent(options: {
         !(typeof input.state === "object" && Object.keys(input.state).length === 0)
       )
         system += `\n## Application State\nThis is state from the application that you can edit by calling AGUISendStateSnapshot or AGUISendStateDelta.\n\`\`\`json\n${JSON.stringify(input.state, null, 2)}\n\`\`\`\n`;
-      return chat({
-        adapter: adapter(options.model),
-        messages: converted.messages,
-        systemPrompts: system ? [system] : [],
-        tools: [
-          ...converted.tools,
-          ...[...options.tools, ...stateTools].map((tool) =>
-            toolDefinition({
-              name: tool.name,
-              description: tool.description,
-              inputSchema: tool.parameters as SchemaInput,
-            }).server((args) => (tool.execute as (args: unknown) => Promise<unknown>)(args)),
-          ),
-        ],
-        agentLoopStrategy: (state) =>
-          maxIterations(options.maxSteps)(state) && (options.shouldContinue?.() ?? true),
-        abortController,
-      });
+      const start = () =>
+        chat({
+          adapter: adapter(options.model),
+          messages: converted.messages,
+          systemPrompts: system ? [system] : [],
+          tools: [
+            ...converted.tools,
+            ...[...options.tools, ...stateTools].map((tool) =>
+              toolDefinition({
+                name: tool.name,
+                description: tool.description,
+                inputSchema: tool.parameters as SchemaInput,
+              }).server((args) => (tool.execute as (args: unknown) => Promise<unknown>)(args)),
+            ),
+          ],
+          agentLoopStrategy: (state) =>
+            maxIterations(options.maxSteps)(state) && (options.shouldContinue?.() ?? true),
+          abortController,
+        });
+      return options.meter ? metered(start, options.meter) : start();
     },
   });
   const run = agent.run.bind(agent);
@@ -165,6 +170,20 @@ export function tanstackAgent(options: {
       : events;
   };
   return agent;
+}
+
+/** Checks the budget before the first model call and records each reported usage. */
+async function* metered<T>(
+  start: () => AsyncIterable<T>,
+  meter: NonNullable<Parameters<typeof tanstackAgent>[0]["meter"]>,
+): AsyncGenerator<T> {
+  await meter.before();
+  for await (const chunk of start()) {
+    const { type, usage } = chunk as { type?: string; usage?: unknown };
+    if (usage && (type === EventType.RUN_FINISHED || type === EventType.RUN_ERROR))
+      void meter.record(usage).catch((error) => backgroundFailure("usage record", error));
+    yield chunk;
+  }
 }
 
 /**

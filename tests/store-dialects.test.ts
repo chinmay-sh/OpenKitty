@@ -171,6 +171,9 @@ for (const databaseUrl of urls) {
       await store.put(o, "files", { id: "big", big });
       assert.equal((await store.get<{ big: string }>(o, "files", "big"))?.big.length, 200_000);
     } finally {
+      // The same database may back a real server during manual checks; leave no fixtures behind.
+      await store.db.deleteFrom("records").execute();
+      await store.db.deleteFrom("usage").execute();
       await store.close();
     }
   });

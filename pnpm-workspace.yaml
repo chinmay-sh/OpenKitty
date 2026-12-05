@@ -19,3 +19,6 @@ overrides:
 
 patchedDependencies:
   metro@0.83.3: patches/metro@0.83.3.patch
+
+# Flat node_modules: React Native native builds on Windows exceed 260-character paths in a nested store.
+nodeLinker: hoisted

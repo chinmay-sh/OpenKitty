@@ -121,8 +121,10 @@ export async function createApp(
     }
     if (++loginAttempts > 30)
       throw new AppError("Too many sign-in attempts. Try again in a minute.", 429);
-    const body = z.object({ accessKey: z.string().optional() }).parse(await c.req.json());
-    const session = await auth.session(body.accessKey);
+    const body = z
+      .object({ accessKey: z.string().optional(), deviceName: z.string().max(80).optional() })
+      .parse(await c.req.json());
+    const session = await auth.session(body.accessKey, body.deviceName);
     await workspace.ensureSample("local-user", actions);
     await agent.ensure("local-user");
     if (config.mode === "sample") await agent.refreshIdeas("local-user");
@@ -157,6 +159,19 @@ export async function createApp(
   });
   app.delete("/api/session", async (c) => {
     await auth.revoke(c.req.header("authorization"));
+    return c.json({ ok: true });
+  });
+  app.get("/api/sessions", async (c) =>
+    c.json({ devices: await auth.devices(c.get("owner"), c.req.header("authorization")) }),
+  );
+  app.delete("/api/sessions/:id", async (c) => {
+    await auth.revokeDevice(
+      c.get("owner"),
+      z
+        .string()
+        .regex(/^[0-9a-f]{64}$/)
+        .parse(c.req.param("id")),
+    );
     return c.json({ ok: true });
   });
   app.get("/api/workspace", async (c) => {

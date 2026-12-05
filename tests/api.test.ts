@@ -96,6 +96,53 @@ test("an expired session is rejected and its row is removed", async () => {
   assert.equal(response.status, 401);
   assert.equal(await db.get("system", "sessions", id), null);
 });
+test("device sessions last 30 days, slide with use, and can be revoked per device", async () => {
+  const signIn = async (deviceName: string) =>
+    (
+      await (
+        await app.request("/api/session", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ deviceName }),
+        })
+      ).json()
+    ).token as string;
+  const phone = await signIn("Pixel");
+  const laptop = await signIn("Laptop");
+  const id = createHash("sha256").update(phone).digest("hex");
+  const stored = await db.get<{ expiresAt: number; deviceName: string }>("system", "sessions", id);
+  assert.equal(stored?.deviceName, "Pixel");
+  assert.ok((stored?.expiresAt ?? 0) > Date.now() + 29 * 24 * 60 * 60 * 1000);
+
+  // A session last seen two days ago is extended on its next request.
+  await db.put("system", "sessions", {
+    ...stored,
+    id,
+    owner: "local-user",
+    lastSeenAt: Date.now() - 2 * 24 * 60 * 60 * 1000,
+    expiresAt: Date.now() + 60_000,
+  });
+  const auth = { Authorization: `Bearer ${phone}` };
+  assert.equal((await app.request("/api/workspace", { headers: auth })).status, 200);
+  const slid = await db.get<{ expiresAt: number }>("system", "sessions", id);
+  assert.ok((slid?.expiresAt ?? 0) > Date.now() + 29 * 24 * 60 * 60 * 1000);
+
+  const { devices } = await (await app.request("/api/sessions", { headers: auth })).json();
+  const mine = devices.find((device: { id: string }) => device.id === id);
+  assert.equal(mine.current, true);
+  assert.ok(devices.some((device: { deviceName: string }) => device.deviceName === "Laptop"));
+
+  const laptopId = createHash("sha256").update(laptop).digest("hex");
+  assert.equal(
+    (await app.request(`/api/sessions/${laptopId}`, { method: "DELETE", headers: auth })).status,
+    200,
+  );
+  assert.equal(
+    (await app.request("/api/workspace", { headers: { Authorization: `Bearer ${laptop}` } }))
+      .status,
+    401,
+  );
+});
 test("an expired session still returns 401 when its cleanup fails", async (t) => {
   const signIn = await app.request("/api/session", {
     method: "POST",

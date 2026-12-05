@@ -32,12 +32,13 @@ import {
   IdeasScreen,
 } from "./src/agent-ui";
 import { AgentWorkspaceProvider, useAgentWorkspace } from "./src/agent-workspace";
-import { API_URL, createSession, FuseApi } from "./src/api";
+import { API_URL, createSession, DEFAULT_API_URL, FuseApi, setApiUrl } from "./src/api";
 import { ChatScreen, WorkspaceTools } from "./src/chat";
 import { ComputerEntry } from "./src/computer";
 import { ComputerDraftProvider } from "./src/computer-drafts";
 import { Details } from "./src/details";
 import { BrowserScreen, CalendarScreen, FilesScreen, MailScreen } from "./src/screens";
+import { loadSession, saveSession } from "./src/session-store";
 import { ThreadsProvider, ThreadsSheet, useFuseThread } from "./src/threads";
 import { Button, Card, colors, ErrorNotice, Field, IconButton, Mascot, s } from "./src/ui";
 import { type Detail, useWorkspace, WorkspaceContext } from "./src/workspace";
@@ -69,13 +70,16 @@ const titles: Partial<Record<Section, { title: string; subtitle: string }>> = {
 export default function App() {
   const [token, setToken] = useState("");
   const [accessKey, setAccessKey] = useState("");
+  const [server, setServer] = useState(DEFAULT_API_URL);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
-  const connect = useCallback(async (key?: string) => {
+  const connect = useCallback(async (key?: string, serverUrl?: string) => {
     setBusy(true);
     setError("");
     try {
+      if (serverUrl !== undefined) setApiUrl(serverUrl);
       const session = await createSession(key);
+      await saveSession({ token: session.token, serverUrl: API_URL });
       setToken(session.token);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -83,8 +87,30 @@ export default function App() {
       setBusy(false);
     }
   }, []);
+  const signOut = useCallback(() => {
+    setToken("");
+    void saveSession({ serverUrl: API_URL });
+  }, []);
   useEffect(() => {
-    void connect();
+    void (async () => {
+      const saved = await loadSession();
+      if (saved.serverUrl) {
+        setApiUrl(saved.serverUrl);
+        setServer(API_URL);
+      }
+      // Reuse the stored device session when the server still accepts it.
+      if (saved.token) {
+        const check = await fetch(`${API_URL}/api/sessions`, {
+          headers: { Authorization: `Bearer ${saved.token}` },
+        }).catch(() => undefined);
+        if (check?.ok) {
+          setToken(saved.token);
+          setBusy(false);
+          return;
+        }
+      }
+      await connect();
+    })();
   }, [connect]);
   return (
     <SafeAreaProvider>
@@ -94,7 +120,7 @@ export default function App() {
           runtimeUrl={`${API_URL}/api/copilotkit`}
           headers={{ Authorization: `Bearer ${token}` }}
         >
-          <WorkspaceApp token={token} />
+          <WorkspaceApp token={token} onSignOut={signOut} />
         </CopilotKitProvider>
       ) : (
         <SafeAreaView
@@ -120,13 +146,20 @@ export default function App() {
               <Card style={{ width: "100%" }}>
                 <ErrorNotice error={error} />
                 <Field
+                  label="Server address"
+                  value={server}
+                  onChangeText={setServer}
+                  autoCapitalize="none"
+                  placeholder="https://openkitty.example.ts.net"
+                />
+                <Field
                   label="Workspace access key"
                   value={accessKey}
                   onChangeText={setAccessKey}
                   secureTextEntry
                   placeholder="Required for a live workspace"
                 />
-                <Button primary onPress={() => void connect(accessKey || undefined)}>
+                <Button primary onPress={() => void connect(accessKey || undefined, server)}>
                   Open workspace
                 </Button>
                 <Text style={[s.small, { marginTop: 15 }]}>
@@ -141,8 +174,8 @@ export default function App() {
     </SafeAreaProvider>
   );
 }
-function WorkspaceApp({ token }: { token: string }) {
-  const api = useMemo(() => new FuseApi(token), [token]);
+function WorkspaceApp({ token, onSignOut }: { token: string; onSignOut: () => void }) {
+  const api = useMemo(() => new FuseApi(token, onSignOut), [token, onSignOut]);
   const [workspace, setWorkspace] = useState<Workspace>();
   const [section, setSection] = useState<Section>("chat");
   const [detail, setDetail] = useState<Detail>();

@@ -6,13 +6,24 @@ import type { Store } from "./db.ts";
 import { AppError } from "./errors.ts";
 
 const digest = (value: string) => createHash("sha256").update(value).digest();
+const day = 24 * 60 * 60 * 1000;
+// Device sessions slide: each day of use extends them, so a phone stays signed in while it is used.
+const sessionLifetime = 30 * day;
+export interface DeviceSession {
+  id: string;
+  owner: string;
+  deviceName?: string;
+  createdAt?: number;
+  lastSeenAt?: number;
+  expiresAt: number;
+}
 export class Auth {
   constructor(
     private readonly db: Store,
     private readonly config: Config,
     private readonly signingKey: string,
   ) {}
-  async session(accessKey?: string) {
+  async session(accessKey?: string, deviceName?: string) {
     if (
       this.config.mode === "live" &&
       (!accessKey ||
@@ -21,28 +32,61 @@ export class Auth {
     )
       throw new AppError("Access key is incorrect", 401);
     const token = randomBytes(32).toString("base64url");
-    await this.db.put("system", "sessions", {
+    const now = Date.now();
+    await this.db.put<DeviceSession>("system", "sessions", {
       id: digest(token).toString("hex"),
       owner: "local-user",
-      expiresAt: Date.now() + 24 * 60 * 60 * 1000,
+      deviceName: deviceName?.trim() || "Unnamed device",
+      createdAt: now,
+      lastSeenAt: now,
+      expiresAt: now + sessionLifetime,
     });
     return { token, mode: this.config.mode };
   }
   async owner(authorization?: string) {
     if (!authorization?.startsWith("Bearer ")) throw new AppError("Sign in to OpenFuse", 401);
     const id = digest(authorization.slice(7)).toString("hex");
-    const session = await this.db.get<{ owner: string; expiresAt: number }>(
-      "system",
-      "sessions",
-      id,
-    );
+    const session = await this.db.get<DeviceSession>("system", "sessions", id);
     if (!session || session.expiresAt < Date.now()) {
       // Expired sessions can never be valid again, so drop the row instead of keeping it forever.
       // Best-effort: a failed cleanup must not turn the rejection into a 5xx.
       if (session) await this.db.remove("system", "sessions", id).catch(() => {});
       throw new AppError("Session expired. Sign in again.", 401);
     }
+    const now = Date.now();
+    if (now - (session.lastSeenAt ?? 0) > day)
+      await this.db
+        .compareAndSwap(
+          "system",
+          "sessions",
+          id,
+          {},
+          { lastSeenAt: now, expiresAt: now + sessionLifetime },
+        )
+        .catch(() => {});
     return session.owner;
+  }
+  /** The owner's signed-in devices; `current` marks the one making the request. */
+  async devices(owner: string, authorization?: string) {
+    const current = authorization?.startsWith("Bearer ")
+      ? digest(authorization.slice(7)).toString("hex")
+      : "";
+    const sessions = await this.db.list<DeviceSession>("system", "sessions");
+    return sessions
+      .filter((session) => session.owner === owner && session.expiresAt > Date.now())
+      .map(({ id, deviceName, createdAt, lastSeenAt, expiresAt }) => ({
+        id,
+        deviceName: deviceName ?? "Unnamed device",
+        createdAt,
+        lastSeenAt,
+        expiresAt,
+        current: id === current,
+      }));
+  }
+  async revokeDevice(owner: string, id: string) {
+    const session = await this.db.get<DeviceSession>("system", "sessions", id);
+    if (!session || session.owner !== owner) throw new AppError("Device not found", 404);
+    await this.db.remove("system", "sessions", id);
   }
   async revoke(authorization?: string) {
     if (authorization?.startsWith("Bearer "))

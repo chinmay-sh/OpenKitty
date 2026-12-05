@@ -3,11 +3,11 @@ import { readConfig } from "./config.ts";
 import { createStore } from "./db.ts";
 
 const config = readConfig();
-if (!config.databaseUrl)
-  throw new Error(
-    "A separate task worker requires DATABASE_URL. Embedded PGlite runs inside the API process.",
-  );
-const db = await createStore({ databaseUrl: config.databaseUrl });
+// SQLite (WAL) is shared with the API when both run on the same machine and DATA_DIR.
+const db = await createStore({
+  dataDir: `${config.dataDir}/openkitty.db`,
+  databaseUrl: config.databaseUrl,
+});
 const { agent } = await createApp(db, config);
 agent.start();
 console.log("OpenFuse task worker running");

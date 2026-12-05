@@ -5,7 +5,7 @@ import { createStore } from "./db.ts";
 
 const config = readConfig();
 const db = await createStore({
-  dataDir: `${config.dataDir}/postgres`,
+  dataDir: `${config.dataDir}/openkitty.db`,
   databaseUrl: config.databaseUrl,
 });
 await db.recoverInterruptedActions();

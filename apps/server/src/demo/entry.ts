@@ -32,7 +32,7 @@ if (workerToken.length < 32) throw new Error("DEMO_WORKER_TOKEN must be at least
 await mkdir(runtimeDir, { recursive: true });
 // A fresh cwd prevents config.ts from loading the project's private .env.
 const cwd = await mkdtemp(join(runtimeDir, "process-"));
-const db = await createStore({ dataDir: join(dataDir, "postgres") });
+const db = await createStore({ dataDir: join(dataDir, "openkitty.db") });
 try {
   await db.put("system", "sessions", {
     id: createHash("sha256").update(sessionToken).digest("hex"),

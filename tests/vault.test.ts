@@ -96,12 +96,12 @@ test("stand-in tokens resolve only in auth headers, over HTTPS, for the bound ho
 });
 
 test("api_request can chain, but waits after other untrusted reads", async () => {
-  const tool = (name: string) => ({ name, execute: async () => ({ ok: name }) });
+  const tool = (name: string) => ({ name, execute: async (_args?: unknown) => ({ ok: name }) });
   const guarded = guardTools(
     [tool("api_request"), tool("browse_web")],
     [{ id: "u", role: "user", content: "hi" }],
   );
-  const call = (name: string) => guarded.find((t) => t.name === name)?.execute({} as never);
+  const call = (name: string) => guarded.find((t) => t.name === name)?.execute({});
   assert.deepEqual(await call("api_request"), { ok: "api_request" });
   assert.deepEqual(await call("api_request"), { ok: "api_request" });
   await call("browse_web");

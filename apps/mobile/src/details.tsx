@@ -540,6 +540,13 @@ function EventEditor({
     </Sheet>
   );
 }
+/** Grants each action kind may receive, mirroring the server's grantOptions. */
+const grantScopes: Record<ProposalInput["kind"], ("once" | "task" | "always")[]> = {
+  "email.send": ["once"],
+  "calendar.create": ["once", "task", "always"],
+  "calendar.update": ["once", "task", "always"],
+  "calendar.delete": ["once", "task"],
+};
 function ReviewDetail({ initial }: { initial: ActionProposal }) {
   const { workspace: w, api, refresh, close, open } = useWorkspace();
   const [local, setLocal] = useState(initial);
@@ -549,13 +556,17 @@ function ReviewDetail({ initial }: { initial: ActionProposal }) {
     local.status !== initial.status ? local : w.actions.find((a) => a.id === initial.id) || local;
   const d = action.data;
   const pending = action.status === "awaiting_review";
-  async function decide(decision: "approve" | "deny") {
+  const scopes = grantScopes[action.kind];
+  const taskScope = scopes.includes("task") && action.taskId;
+  const alwaysScope = scopes.includes("always");
+  async function decide(decision: "approve" | "deny", grant?: "task" | "always") {
     setBusy(true);
     setError("");
     try {
       const result = await api.request<ActionProposal>(`/api/actions/${action.id}/decide`, {
         decision,
         hash: action.hash,
+        ...(grant ? { grant } : {}),
       });
       setLocal(result);
       await refresh();
@@ -710,6 +721,17 @@ function ReviewDetail({ initial }: { initial: ActionProposal }) {
                   ? "Approve & send"
                   : "Approve change"}
             </Button>
+            {taskScope && (
+              <Button small disabled={busy} onPress={() => void decide("approve", "task")}>
+                Approve for this task
+              </Button>
+            )}
+            {alwaysScope && (
+              <Button small disabled={busy} onPress={() => void decide("approve", "always")}>
+                Always allow {action.kind === "calendar.create" ? "create" : "update"} calendar
+                events
+              </Button>
+            )}
             {action.kind !== "calendar.delete" && (
               <Button icon={Edit3} disabled={busy} onPress={() => void edit()}>
                 Edit details
@@ -719,6 +741,7 @@ function ReviewDetail({ initial }: { initial: ActionProposal }) {
               Don’t proceed
             </Button>
           </View>
+          {email && <Text style={[s.small, { marginTop: 12 }]}>Sending always asks.</Text>}
         </>
       ) : (
         <Button style={{ alignSelf: "flex-start", marginTop: 19 }} onPress={close}>

@@ -42,6 +42,7 @@ import { API_URL } from "./api";
 import { browserAddress } from "./browser-address";
 import { localDateTime, startOfZonedDay, zonedInstant } from "./date-time";
 import { DevicesSection } from "./devices";
+import { PermissionsSection } from "./permissions";
 import {
   Button,
   Card,
@@ -60,6 +61,7 @@ import {
   s,
   timeLabel,
 } from "./ui";
+import { VaultSection } from "./vault";
 import { useWorkspace } from "./workspace";
 
 function todayDate() {
@@ -1364,6 +1366,8 @@ export function ConnectionsScreen({ query = "" }: { query?: string }) {
               />
               <SettingsLine label="Chat history" value="Stored on your server" />
               <DevicesSection />
+              <PermissionsSection />
+              <VaultSection />
               <Button
                 small
                 icon={ArrowDownToLine}

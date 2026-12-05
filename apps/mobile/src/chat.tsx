@@ -7,6 +7,7 @@ import {
   useRenderTool,
   useRenderToolCall,
 } from "@copilotkit/react-native/headless";
+import { File as FsFile } from "expo-file-system";
 import { ArrowDown, ArrowUp, FileText, Mic, RotateCcw, Square, X } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
@@ -38,16 +39,25 @@ import {
 } from "./conversation-run";
 import { DesktopToolCard } from "./desktop-tool-card";
 import { useDictation } from "./dictation";
+import {
+  ENGINE_LABELS,
+  type EngineAvailability,
+  parseEngine,
+  type ResolvedEngine,
+  resolveEngine,
+} from "./dictation-engine";
+import { loadEngineAvailability, useGeminiLiveDictation } from "./gemini-live";
 import { confirmedJevSelection, displayJevUserMessage, latestJevPanelId } from "./jev-actions";
 import { JevInteractionContext, JevToolCard } from "./jev-tool-card";
 import { isDeviceRecognitionUnavailable, useLiveDictation } from "./live-dictation";
 import { MailToolCard } from "./mail-tool-card";
 import { SearchToolCard } from "./search-tool-card";
 import { loadPreference } from "./session-store";
+import { isMeaningfulTranscript } from "./speech-text";
 import { FileThreadCard, TaskThreadCard } from "./thread-artifacts";
 import { type Selection, useFuseThread } from "./threads";
 import { Button, Card, CheckRow, colors, ErrorNotice, s } from "./ui";
-import { VoiceMode } from "./voice";
+import { recordingToBase64, VoiceMode } from "./voice";
 import { useWorkspace } from "./workspace";
 
 const displayParameters = z.record(z.string(), z.unknown());
@@ -264,11 +274,51 @@ export function ChatScreen({
   // Live dictation types into the draft as the user speaks; the draft as it was
   // before the mic press is kept as a base the transcript is appended to.
   const dictationBase = useRef("");
-  const live = useLiveDictation({
-    onPartial: (transcript) => {
-      const base = dictationBase.current.trimEnd();
-      setDraft(transcript && base ? `${base} ${transcript}` : transcript || base);
+  // The draft as live typing last left it, so a later server pass never overwrites your edits.
+  const typedDraft = useRef("");
+  const engineAvailability = useRef<EngineAvailability | null>(null);
+  const typeLive = (transcript: string) => {
+    const base = dictationBase.current.trimEnd();
+    const next = transcript && base ? `${base} ${transcript}` : transcript || base;
+    typedDraft.current = next;
+    setDraft(next);
+  };
+  /** Phone + server pass: the server re-transcribes the session's audio and replaces the phone's words. */
+  async function serverPass(uri: string) {
+    const base = dictationBase.current.trimEnd();
+    const typed = typedDraft.current;
+    try {
+      const { text } = await api.request<{ text: string }>("/api/voice/transcribe", {
+        audio: await recordingToBase64(uri),
+        mime: "audio/wav",
+      });
+      if (!isMeaningfulTranscript(text)) return;
+      const next = base ? `${base} ${text.trim()}` : text.trim();
+      setDraft((current) => (current === typed ? next : current));
+    } catch {
+      // The phone's own words stay; the pass only improves them.
+    } finally {
+      try {
+        new FsFile(uri).delete();
+      } catch {}
+    }
+  }
+  const gemini = useGeminiLiveDictation({
+    token: api.token,
+    onPartial: typeLive,
+    onError: setError,
+    onUnavailable: (message) => {
+      const availability = engineAvailability.current;
+      const fallback =
+        availability && resolveEngine("auto", { ...availability, live: false }).engine;
+      if (!fallback) return setError(message);
+      setError(`${message}. Using ${ENGINE_LABELS[fallback]} instead.`);
+      startEngine(fallback);
     },
+  });
+  const live = useLiveDictation({
+    onPartial: typeLive,
+    onRecording: (uri) => void serverPass(uri),
     onError: (message, code) => {
       if (isDeviceRecognitionUnavailable(code)) {
         // This device can't run its own recognizer; transcribe on the server instead.
@@ -515,6 +565,7 @@ export function ChatScreen({
   function send() {
     if (!sendText(draft.trim())) return;
     if (live.listening) live.cancel();
+    gemini.cancel();
     setDraft("");
     setInputHeight(44);
     setAttachments([]);
@@ -536,6 +587,10 @@ export function ChatScreen({
       live.toggle();
       return;
     }
+    if (gemini.listening) {
+      gemini.toggle();
+      return;
+    }
     const preference = await loadPreference("voiceInput").catch(() => null);
     const mode = preference === "dictation" ? "dictation" : "conversation";
     setVoiceInput(mode);
@@ -543,16 +598,26 @@ export function ChatScreen({
       setVoiceOpen(true);
       return;
     }
-    const engine = await loadPreference("dictationEngine").catch(() => null);
-    if (engine !== "server" && live.available) {
-      // Words appear as they are spoken; the draft said before the press stays in front.
-      dictationBase.current = draft;
-      live.toggle();
+    const choice = parseEngine(await loadPreference("dictationEngine").catch(() => null));
+    const availability = await loadEngineAvailability(api);
+    engineAvailability.current = availability;
+    const { engine, fellBack } = resolveEngine(choice, availability);
+    if (!engine) {
+      setError(
+        "Voice typing isn't available: this device has no speech recognizer and the server has no speech-to-text (STT_PROVIDER).",
+      );
       return;
     }
-    if (engine !== "server")
-      setError("Live voice typing isn't available on this device; using the server instead.");
-    dictation.toggle();
+    if (fellBack)
+      setError(`${ENGINE_LABELS[choice]} isn't available; using ${ENGINE_LABELS[engine]} instead.`);
+    // Words appear as they are spoken; the draft said before the press stays in front.
+    dictationBase.current = draft;
+    startEngine(engine);
+  }
+  function startEngine(engine: ResolvedEngine) {
+    if (engine === "gemini-live") gemini.toggle();
+    else if (engine === "server") dictation.toggle();
+    else live.toggle({ keepAudio: engine === "phone-gemini" });
   }
   const messages = agent.messages || [];
   // Voice mode reads the assistant's latest textual reply out loud.
@@ -573,7 +638,7 @@ export function ChatScreen({
     .filter((call) => call.function.name === "use_desktop")
     .at(-1)?.id;
   const replying = busy || agent.isRunning;
-  const dictating = dictation.recording || live.listening;
+  const dictating = dictation.recording || live.listening || gemini.listening;
   const micLabel = dictating
     ? "Stop dictation"
     : voiceInput === "dictation"

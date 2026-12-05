@@ -44,6 +44,15 @@ import { API_URL } from "./api";
 import { browserAddress } from "./browser-address";
 import { localDateTime, startOfZonedDay, zonedInstant } from "./date-time";
 import { DevicesSection } from "./devices";
+import {
+  type DictationEngine,
+  ENGINE_LABELS,
+  type EngineAvailability,
+  engineAvailable,
+  parseEngine,
+  resolveEngine,
+} from "./dictation-engine";
+import { loadEngineAvailability } from "./gemini-live";
 import { McpSection } from "./mcp";
 import { PermissionsSection } from "./permissions";
 import { loadPreference, savePreference } from "./session-store";
@@ -1485,47 +1494,66 @@ function VoiceInputRow() {
   );
 }
 
-/** Chooses the dictation engine: the phone's own speech recognizer, or OpenKitty's server. */
+const ENGINE_HELP: Record<DictationEngine, string> = {
+  auto: "Gemini Live when your server has a Gemini Live key; otherwise your phone types live and the server re-transcribes when you stop; otherwise whichever is available.",
+  "gemini-live":
+    "Words stream in from Gemini Live through your server (needs GEMINI_LIVE_API_KEY).",
+  "phone-gemini":
+    "Your phone types live, then your server's speech-to-text replaces it with a more accurate transcript when you stop.",
+  phone: "Only your phone's speech recognition; nothing is sent to the server.",
+  server: "Your server transcribes when you stop (STT_MODEL); no live words.",
+};
+
+/** Chooses the voice typing engine; unavailable choices are marked and fall back when used. */
 function DictationEngineRow() {
-  const [live, setLive] = useState(true);
+  const { api } = useWorkspace();
+  const [engine, setEngine] = useState<DictationEngine>("auto");
+  const [availability, setAvailability] = useState<EngineAvailability | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
     void loadPreference("dictationEngine").then((value) => {
-      if (active) setLive(value !== "server");
+      if (active) setEngine(parseEngine(value));
+    });
+    void loadEngineAvailability(api).then((value) => {
+      if (active) setAvailability(value);
     });
     return () => {
       active = false;
     };
-  }, []);
-  async function change(next: boolean) {
-    const previous = live;
-    setLive(next);
+  }, [api]);
+  async function change(next: DictationEngine) {
+    const previous = engine;
+    setEngine(next);
     setError("");
     try {
-      await savePreference("dictationEngine", next ? "live" : "server");
+      await savePreference("dictationEngine", next);
     } catch (e) {
-      // Keep the switch honest about what is actually stored on the device.
-      setLive(previous);
+      // Keep the picker honest about what is actually stored on the device.
+      setEngine(previous);
       setError(
-        `Live typing setting could not be saved: ${e instanceof Error ? e.message : String(e)}`,
+        `Voice typing setting could not be saved: ${e instanceof Error ? e.message : String(e)}`,
       );
     }
   }
+  const unavailable = (item: DictationEngine) =>
+    item !== "auto" && !!availability && !engineAvailable(item, availability);
+  const resolved =
+    availability && engine === "auto" ? resolveEngine("auto", availability).engine : null;
   return (
-    <View style={{ marginTop: 11, gap: 5 }}>
-      <View style={[s.between, { gap: 15 }]}>
-        <Text style={[s.muted, { flex: 1 }]}>Live typing (on-device)</Text>
-        <Switch
-          accessibilityLabel="Live typing (on-device)"
-          value={live}
-          onValueChange={(value) => void change(value)}
-          trackColor={{ false: "#D8DBDE", true: colors.blueDark }}
-        />
+    <View style={{ marginTop: 11, gap: 7 }}>
+      <Text style={s.muted}>Voice typing engine</Text>
+      <View style={[s.row, { gap: 6, flexWrap: "wrap" }]}>
+        {(Object.keys(ENGINE_LABELS) as DictationEngine[]).map((item) => (
+          <Button key={item} small primary={engine === item} onPress={() => void change(item)}>
+            {unavailable(item) ? `${ENGINE_LABELS[item]} (unavailable)` : ENGINE_LABELS[item]}
+          </Button>
+        ))}
       </View>
       <Text style={s.small}>
-        On: words appear as you speak, using your phone's speech recognition. Off: OpenKitty's
-        server transcribes when you stop (uses STT_MODEL).
+        {ENGINE_HELP[engine]}
+        {resolved ? ` Right now: ${ENGINE_LABELS[resolved]}.` : ""}
+        {unavailable(engine) ? " Not available right now, so another engine is used." : ""}
       </Text>
       {!!error && <Text style={[s.small, { color: colors.danger }]}>{error}</Text>}
     </View>

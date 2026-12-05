@@ -112,6 +112,8 @@ With **Settings & security → "Voice button types instead of talking"** on, the
 | Phone only | Live typing with the phone's recognizer only. |
 | Server only | Records, then the server transcribes when you stop. |
 
+An engine that isn't available (no key, no recognizer on the phone) is marked in the picker; if you choose it anyway, the app says so and uses the next one in the Auto order. To turn an engine off for every device, leave its key out on the server: no `GEMINI_LIVE_API_KEY` disables Gemini Live, no `STT_PROVIDER` disables the server pass and Server only.
+
 ### Providers
 
 Speech-to-text and text-to-speech are configured separately in `.env`:

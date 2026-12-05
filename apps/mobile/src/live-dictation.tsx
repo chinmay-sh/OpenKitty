@@ -36,10 +36,18 @@ export function isDeviceRecognitionUnavailable(code: ExpoSpeechRecognitionErrorC
 export function useLiveDictation({
   onPartial,
   onError,
+  onRecording,
 }: {
   onPartial: (transcript: string) => void;
   onError: (message: string, code: ExpoSpeechRecognitionErrorCode) => void;
-}): { listening: boolean; toggle: () => void; cancel: () => void; available: boolean } {
+  /** With `toggle({ keepAudio: true })`: the session's WAV file, once it ended normally. */
+  onRecording?: (uri: string) => void;
+}): {
+  listening: boolean;
+  toggle: (options?: { keepAudio?: boolean }) => void;
+  cancel: () => void;
+  available: boolean;
+} {
   const [listening, setListening] = useState(false);
   // Whether the device exposes a speech recognizer; false means the caller should use the server.
   const [available] = useState(() => ExpoSpeechRecognitionModule.isRecognitionAvailable());
@@ -51,8 +59,12 @@ export function useLiveDictation({
   const phase = useRef<"idle" | "starting" | "listening" | "stopping">("idle");
   const onPartialRef = useRef(onPartial);
   const onErrorRef = useRef(onError);
+  const onRecordingRef = useRef(onRecording);
   onPartialRef.current = onPartial;
   onErrorRef.current = onError;
+  onRecordingRef.current = onRecording;
+  // The persisted audio of the current session, handed over when it ends (not when canceled).
+  const audioUri = useRef<string | null>(null);
 
   function publish() {
     const transcript = [finalText.current.trim(), interimText.current.trim()]
@@ -85,16 +97,24 @@ export function useLiveDictation({
     onErrorRef.current(describeError(event.error, event.message), event.error);
   });
 
+  useSpeechRecognitionEvent("audioend", (event) => {
+    if (phase.current !== "idle") audioUri.current = event.uri;
+  });
+
   // The last event of every session, including after errors, stop() and abort().
   useSpeechRecognitionEvent("end", () => {
+    const uri = phase.current === "idle" ? null : audioUri.current;
+    audioUri.current = null;
+    if (uri) onRecordingRef.current?.(uri);
     phase.current = "idle";
     finalText.current = "";
     interimText.current = "";
     setListening(false);
   });
 
-  async function start() {
+  async function start(keepAudio: boolean) {
     phase.current = "starting";
+    audioUri.current = null;
     try {
       const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
       if (!permission.granted) {
@@ -102,7 +122,12 @@ export function useLiveDictation({
         onErrorRef.current(PERMISSION_ERROR, "not-allowed");
         return;
       }
-      ExpoSpeechRecognitionModule.start({ lang: LANG, interimResults: true, continuous: true });
+      ExpoSpeechRecognitionModule.start({
+        lang: LANG,
+        interimResults: true,
+        continuous: true,
+        ...(keepAudio ? { recordingOptions: { persist: true } } : {}),
+      });
       phase.current = "listening";
       setListening(true);
     } catch (e) {
@@ -114,13 +139,13 @@ export function useLiveDictation({
     }
   }
 
-  function toggle() {
+  function toggle(options?: { keepAudio?: boolean }) {
     if (phase.current === "listening") {
       // stop() asks the recognizer for a final result, which still arrives before "end".
       phase.current = "stopping";
       setListening(false);
       ExpoSpeechRecognitionModule.stop();
-    } else if (phase.current === "idle") void start();
+    } else if (phase.current === "idle") void start(!!options?.keepAudio);
     // Otherwise a start or stop is already in flight; nothing to toggle.
   }
 

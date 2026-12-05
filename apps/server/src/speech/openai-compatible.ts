@@ -40,7 +40,7 @@ export async function transcribe(
     signal,
   );
   const body = (await response.json()) as { text?: string };
-  return body.text ?? "";
+  return (body.text ?? "").trim();
 }
 
 export async function speak(

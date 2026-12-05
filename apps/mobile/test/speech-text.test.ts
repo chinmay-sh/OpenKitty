@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { splitForSpeech, stripForSpeech } from "../src/speech-text.ts";
+import { isMeaningfulTranscript, splitForSpeech, stripForSpeech } from "../src/speech-text.ts";
 
 test("stripForSpeech removes Markdown, links, status lines and emoji", () => {
   assert.equal(
@@ -38,4 +38,18 @@ test("splitForSpeech keeps an oversized sentence together instead of splitting i
 test("splitForSpeech returns no chunks for empty text", () => {
   assert.deepEqual(splitForSpeech(""), []);
   assert.deepEqual(splitForSpeech("   \n  "), []);
+});
+
+test("isMeaningfulTranscript accepts transcripts that contain a letter or digit", () => {
+  assert.equal(isMeaningfulTranscript("Hello"), true);
+  assert.equal(isMeaningfulTranscript("  order 2 pizzas "), true);
+  assert.equal(isMeaningfulTranscript("naïve café… 你好"), true);
+});
+
+test("isMeaningfulTranscript rejects empty, whitespace and punctuation-only transcripts", () => {
+  assert.equal(isMeaningfulTranscript(""), false);
+  assert.equal(isMeaningfulTranscript("   \n\t"), false);
+  assert.equal(isMeaningfulTranscript("."), false);
+  assert.equal(isMeaningfulTranscript("… ?! —"), false);
+  assert.equal(isMeaningfulTranscript("„“"), false);
 });

@@ -14,3 +14,19 @@ export async function loadSession(): Promise<SavedSession> {
 export async function saveSession(session: SavedSession) {
   await SecureStore.setItemAsync(key, JSON.stringify(session));
 }
+
+// SecureStore keys accept only alphanumerics, ".", "-" and "_", so preference
+// names must stick to those characters to survive under this prefix.
+const prefPrefix = "openkitty.pref.";
+
+/** Small per-device preferences (input modes, toggles), kept beside the session. */
+export async function loadPreference(name: string): Promise<string | null> {
+  try {
+    return await SecureStore.getItemAsync(prefPrefix + name);
+  } catch {
+    return null;
+  }
+}
+export async function savePreference(name: string, value: string): Promise<void> {
+  await SecureStore.setItemAsync(prefPrefix + name, value);
+}

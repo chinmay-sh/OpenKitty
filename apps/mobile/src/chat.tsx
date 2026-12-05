@@ -10,6 +10,7 @@ import {
 import { ArrowDown, ArrowUp, FileText, Mic, RotateCcw, Square, X } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
+  ActivityIndicator,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -36,10 +37,12 @@ import {
   threadLocked,
 } from "./conversation-run";
 import { DesktopToolCard } from "./desktop-tool-card";
+import { useDictation } from "./dictation";
 import { confirmedJevSelection, displayJevUserMessage, latestJevPanelId } from "./jev-actions";
 import { JevInteractionContext, JevToolCard } from "./jev-tool-card";
 import { MailToolCard } from "./mail-tool-card";
 import { SearchToolCard } from "./search-tool-card";
+import { loadPreference } from "./session-store";
 import { FileThreadCard, TaskThreadCard } from "./thread-artifacts";
 import { type Selection, useFuseThread } from "./threads";
 import { Button, Card, CheckRow, colors, ErrorNotice, s } from "./ui";
@@ -234,6 +237,8 @@ export function ChatScreen({
   const [picking, setPicking] = useState(false);
   const [attachments, setAttachments] = useState<string[]>([]);
   const [voiceOpen, setVoiceOpen] = useState(false);
+  // Whether the mic button opens the live voice conversation or types what you say.
+  const [voiceInput, setVoiceInput] = useState<"conversation" | "dictation">("conversation");
   const list = useRef<ScrollView>(null);
   const [queue] = useState(() => new ConversationQueue());
   const choiceCompletions = useRef(
@@ -251,6 +256,22 @@ export function ChatScreen({
   // Set while a queued message is being sent, so a lock refusal holds it instead of failing.
   const queuedTurn = useRef(false);
   const [keyboardPadding, setKeyboardPadding] = useState(0);
+  const dictation = useDictation({
+    onText: (text) => setDraft((d) => (d.trim() ? `${d.trimEnd()} ${text}` : text)),
+    onError: setError,
+  });
+
+  // The mic-button mode is a device preference, read here so the button reflects
+  // it right away; each press re-reads it so Settings changes apply live.
+  useEffect(() => {
+    let active = true;
+    void loadPreference("voiceInput").then((value) => {
+      if (active) setVoiceInput(value === "dictation" ? "dictation" : "conversation");
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (Platform.OS !== "android") return;
@@ -479,6 +500,23 @@ export function ChatScreen({
     setAttachments([]);
     setPicking(false);
   }
+  /**
+   * The mic button opens the live voice conversation, or dictates into the draft
+   * when the voiceInput preference says so. While dictating it stops the
+   * recording; otherwise the preference is re-read (it is cheap) so a change in
+   * Settings applies without remounting the chat.
+   */
+  async function pressMic() {
+    if (dictation.recording || dictation.transcribing) {
+      dictation.toggle();
+      return;
+    }
+    const preference = await loadPreference("voiceInput").catch(() => null);
+    const mode = preference === "dictation" ? "dictation" : "conversation";
+    setVoiceInput(mode);
+    if (mode === "dictation") dictation.toggle();
+    else setVoiceOpen(true);
+  }
   const messages = agent.messages || [];
   // Voice mode reads the assistant's latest textual reply out loud.
   const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
@@ -498,6 +536,11 @@ export function ChatScreen({
     .filter((call) => call.function.name === "use_desktop")
     .at(-1)?.id;
   const replying = busy || agent.isRunning;
+  const micLabel = dictation.recording
+    ? "Stop dictation"
+    : voiceInput === "dictation"
+      ? "Dictate a message"
+      : "Start voice mode";
   return (
     <View style={{ flex: 1 }}>
       <ScrollView
@@ -982,21 +1025,33 @@ export function ChatScreen({
                   : undefined
               }
             />
-            {!draft.trim() && !replying && (
+            {(voiceInput === "dictation" || !draft.trim()) && !replying && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Start voice mode"
-                onPress={() => setVoiceOpen(true)}
+                accessibilityLabel={micLabel}
+                onPress={() => void pressMic()}
                 style={({ pressed }) => ({
                   width: 44,
                   height: 44,
                   borderRadius: 24,
                   alignItems: "center",
                   justifyContent: "center",
-                  backgroundColor: pressed ? colors.sky : "transparent",
+                  backgroundColor: dictation.recording
+                    ? "#D93025"
+                    : pressed
+                      ? colors.sky
+                      : "transparent",
                 })}
               >
-                <Mic size={23} strokeWidth={1.8} color={colors.blueDark} />
+                {dictation.transcribing ? (
+                  <ActivityIndicator color={colors.blueDark} />
+                ) : (
+                  <Mic
+                    size={23}
+                    strokeWidth={1.8}
+                    color={dictation.recording ? "#FFF" : colors.blueDark}
+                  />
+                )}
               </Pressable>
             )}
             <Pressable

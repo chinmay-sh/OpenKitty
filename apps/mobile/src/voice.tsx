@@ -15,7 +15,7 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Modal, Platform, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { API_URL } from "./api";
-import { splitForSpeech, stripForSpeech } from "./speech-text";
+import { isMeaningfulTranscript, splitForSpeech, stripForSpeech } from "./speech-text";
 import { Button, colors, Mascot, s } from "./ui";
 import { useWorkspace } from "./workspace";
 
@@ -107,13 +107,14 @@ function blobToBase64(blob: Blob): Promise<string> {
   });
 }
 
-async function recordingToBase64(uri: string): Promise<string> {
+/** Reads a finished recording as base64 so it can be sent for transcription. */
+export async function recordingToBase64(uri: string): Promise<string> {
   if (Platform.OS === "web") return await blobToBase64(await (await fetch(uri)).blob());
   return await new FsFile(uri).base64();
 }
 
 /** The recorder writes m4a (MPEG-4 audio) natively and webm on the web. */
-const recordingMime = () => (Platform.OS === "web" ? "audio/webm" : "audio/mp4");
+export const recordingMime = () => (Platform.OS === "web" ? "audio/webm" : "audio/mp4");
 
 /** Map a dBFS metering value to the 0–1 range shown by the level bars. */
 function dbToLevel(db: number | undefined): number {
@@ -446,7 +447,9 @@ export function VoiceMode({
         return retry(Date.now(), "Sorry, that didn't come through. Try again?");
       }
       if (!active.current || session.aborted) return;
-      if (!text.trim()) return retry(Date.now());
+      // Silence often transcribes as a lone "." or " ": that is nothing heard,
+      // not an utterance, so go back to listening as with an empty transcript.
+      if (!isMeaningfulTranscript(text)) return retry(Date.now());
       emptyStreak.current = 0;
       setYou(text.trim());
       onUtteranceRef.current(text.trim());

@@ -28,6 +28,7 @@ import {
   Linking,
   Platform,
   Pressable,
+  Switch,
   Text,
   TextInput,
   useWindowDimensions,
@@ -45,6 +46,7 @@ import { localDateTime, startOfZonedDay, zonedInstant } from "./date-time";
 import { DevicesSection } from "./devices";
 import { McpSection } from "./mcp";
 import { PermissionsSection } from "./permissions";
+import { loadPreference, savePreference } from "./session-store";
 import {
   Button,
   Card,
@@ -1403,6 +1405,7 @@ export function ConnectionsScreen({ query = "" }: { query?: string }) {
                 }
               />
               <SettingsLine label="Chat history" value="Stored on your server" />
+              <VoiceInputRow />
               <DevicesSection />
               <PermissionsSection />
               <VaultSection />
@@ -1423,6 +1426,60 @@ function SettingsLine({ label, value }: { label: string; value: string }) {
     >
       <Text style={s.muted}>{label}</Text>
       <Text style={[s.text, { fontSize: 12, flexShrink: 1, textAlign: "right" }]}>{value}</Text>
+    </View>
+  );
+}
+
+/** Chooses what the composer's mic button does: a live voice conversation or dictation. */
+function VoiceInputRow() {
+  const [dictation, setDictation] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    void loadPreference("voiceInput").then((value) => {
+      if (active) setDictation(value === "dictation");
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  async function change(next: boolean) {
+    const previous = dictation;
+    setDictation(next);
+    setError("");
+    try {
+      await savePreference("voiceInput", next ? "dictation" : "conversation");
+    } catch (e) {
+      // Keep the switch honest about what is actually stored on the device.
+      setDictation(previous);
+      setError(
+        `Voice button setting could not be saved: ${e instanceof Error ? e.message : String(e)}`,
+      );
+    }
+  }
+  return (
+    <View
+      style={{
+        gap: 5,
+        paddingVertical: 14,
+        borderBottomWidth: 1,
+        borderBottomColor: colors.line,
+      }}
+    >
+      <View style={[s.between, { gap: 15 }]}>
+        <Text style={[s.muted, { flex: 1 }]}>Voice button types instead of talking</Text>
+        <Switch
+          accessibilityLabel="Voice button types instead of talking"
+          value={dictation}
+          onValueChange={(value) => void change(value)}
+          trackColor={{ false: "#D8DBDE", true: colors.blueDark }}
+        />
+      </View>
+      <Text style={s.small}>
+        On: the mic types what you say into the message box. Off: it opens a live voice
+        conversation.
+      </Text>
+      {!!error && <Text style={[s.small, { color: colors.danger }]}>{error}</Text>}
     </View>
   );
 }

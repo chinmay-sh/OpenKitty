@@ -40,3 +40,12 @@ export function splitForSpeech(text: string): string[] {
   if (buffer) chunks.push(buffer);
   return chunks;
 }
+
+/**
+ * Speech-to-text often answers silence with punctuation-only text such as "."
+ * or " ". A transcript is only worth acting on when it holds a letter or digit
+ * (any script), so this is the shared "nothing was heard" test.
+ */
+export function isMeaningfulTranscript(text: string): boolean {
+  return /[\p{L}\p{N}]/u.test(text);
+}

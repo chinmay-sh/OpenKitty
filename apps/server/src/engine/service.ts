@@ -49,6 +49,7 @@ const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 type MonitorPage = { id: string; hash?: string; timelessHash?: string; lines: string[] };
 const date = () => new Date().toISOString();
 const terminal = new Set(["succeeded", "failed", "cancelled"]);
+const maxActiveMonitors = 20;
 export class AgentService {
   readonly worker: TaskWorker;
   readonly search: SearchService;
@@ -411,6 +412,13 @@ export class AgentService {
       await this.activateMonitor(owner, existing);
       return existing;
     }
+    // A runaway loop (or injected instructions) must not schedule unbounded background checks.
+    const active = (await this.db.listByStatus<Monitor>(owner, "monitors", "active")).length;
+    if (active >= maxActiveMonitors)
+      throw new AppError(
+        `You already have ${maxActiveMonitors} active watches; pause one first`,
+        409,
+      );
     const task = await this.createTask(
       owner,
       {

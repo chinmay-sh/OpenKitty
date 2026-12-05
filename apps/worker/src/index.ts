@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { createWorkerServer } from "./server.ts";
 
 const token = process.env.WORKER_TOKEN ?? "";
-const defaultDataDir = ".openfuse/browser-profiles";
+const defaultDataDir = ".openkitty/browser-profiles";
 // Legacy name, kept so existing installs keep working.
 const legacyDataDir = ".openmuse/browser-profiles";
 const worker = await createWorkerServer({

@@ -10,7 +10,7 @@ const db = await createStore({
 });
 const { agent } = await createApp(db, config);
 agent.start();
-console.log("OpenFuse task worker running");
+console.log("OpenKitty task worker running");
 let stopping = false;
 const stop = async () => {
   if (stopping) return;

@@ -35,7 +35,7 @@ RUN pnpm build:server && pnpm build:web
 # ---------------------------------------------------------------------------
 # Runtime stage: production dependencies for the API only.
 #
-# The server is the root workspace project ("openfuse"), so a filtered
+# The server is the root workspace project ("openkitty"), so a filtered
 # `pnpm install --prod --frozen-lockfile` installs exactly its runtime
 # dependencies. apps/mobile (bundled into static web output) and apps/worker
 # (separate Playwright image) contribute nothing at runtime, and packages/*
@@ -57,7 +57,7 @@ COPY apps/mobile/package.json apps/mobile/package.json
 COPY apps/worker/package.json apps/worker/package.json
 
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
-    pnpm --filter openfuse install --frozen-lockfile --prod \
+    pnpm --filter openkitty install --frozen-lockfile --prod \
     && npm uninstall -g pnpm
 
 # Compiled API + packages, and the exported web client served by the API.

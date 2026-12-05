@@ -17,7 +17,7 @@ if (existsSync(".env")) {
   process.loadEnvFile(".env");
   if (shadowed.length)
     console.warn(
-      `[OpenFuse] Using ${shadowed.join(", ")} from the environment instead of .env. ` +
+      `[OpenKitty] Using ${shadowed.join(", ")} from the environment instead of .env. ` +
         (shadowed.length === 1
           ? "Unset it to use the .env value."
           : "Unset them to use the .env values."),
@@ -81,19 +81,12 @@ export function browserWorkerUrl(value?: string): string | undefined {
   return trimmed.includes("://") ? trimmed : `http://${trimmed}`;
 }
 
-/** The data directory when DATA_DIR is unset, relative to `cwd`. */
-export function defaultDataDir(cwd = process.cwd()): string {
-  // Legacy name, kept so existing installs keep working.
-  const legacy = ".openmuse";
-  return !existsSync(resolve(cwd, ".openfuse")) && existsSync(resolve(cwd, legacy))
-    ? legacy
-    : ".openfuse";
-}
+/** The data directory when DATA_DIR is unset, relative to the working directory. */
+export const defaultDataDir = ".openkitty";
 
-/** The access key from OPENFUSE_ACCESS_KEY, else from its legacy name. */
+/** The access key from OPENKITTY_ACCESS_KEY, else from the OpenFuse name it replaces. */
 export function accessKeyFromEnv(env: Record<string, string | undefined> = process.env) {
-  // Legacy name, kept so existing installs keep working.
-  return env.OPENFUSE_ACCESS_KEY || env.OPENMUSE_ACCESS_KEY;
+  return env.OPENKITTY_ACCESS_KEY || env.OPENFUSE_ACCESS_KEY;
 }
 
 // Provider SDKs retry transient failures before the response starts, with
@@ -140,7 +133,7 @@ export function readConfig(): Config {
     port,
     host: process.env.HOST ?? "127.0.0.1",
     publicUrl,
-    dataDir: resolve(process.env.DATA_DIR ?? defaultDataDir()),
+    dataDir: resolve(process.env.DATA_DIR ?? defaultDataDir),
     databaseUrl: process.env.DATABASE_URL,
     accessKey: accessKeyFromEnv(),
     encryptionKey: process.env.TOKEN_ENCRYPTION_KEY,
@@ -178,7 +171,7 @@ export function readConfig(): Config {
     (!config.accessKey || config.accessKey.length < 24 || !config.encryptionKey)
   )
     throw new Error(
-      "Live mode requires OPENFUSE_ACCESS_KEY (24+ characters) and TOKEN_ENCRYPTION_KEY (32-byte base64)",
+      "Live mode requires OPENKITTY_ACCESS_KEY (24+ characters) and TOKEN_ENCRYPTION_KEY (32-byte base64)",
     );
   if (mode === "sample" && !["127.0.0.1", "localhost", "::1"].includes(config.host))
     throw new Error("Sample workspace is local-only. HOST must be a loopback address.");

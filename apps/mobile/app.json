@@ -1,22 +1,22 @@
 {
   "expo": {
-    "name": "OpenFuse",
-    "slug": "openfuse",
-    "scheme": "openfuse",
+    "name": "OpenKitty",
+    "slug": "openkitty",
+    "scheme": "openkitty",
     "version": "0.1.0",
     "orientation": "default",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.openfuse.mobile"
+      "bundleIdentifier": "app.openkitty.mobile"
     },
     "android": {
-      "package": "app.openfuse.mobile"
+      "package": "app.openkitty.mobile"
     },
     "web": {
       "bundler": "metro",
-      "name": "OpenFuse — a little room for everything"
+      "name": "OpenKitty — your self-hosted agent"
     },
     "plugins": [
       "expo-document-picker",

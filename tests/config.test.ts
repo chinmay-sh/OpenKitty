@@ -1,7 +1,4 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { test } from "node:test";
 import {
   accessKeyFromEnv,
@@ -113,20 +110,11 @@ test("computer provider defaults to Docker and e2b-desktop requires a server-sid
   }
 });
 
-test("installs from before the rename keep their access key and data directory", async (t) => {
+test("OPENKITTY_ACCESS_KEY wins over the OpenFuse name it replaces", () => {
   const key = "k".repeat(24);
+  assert.equal(accessKeyFromEnv({ OPENKITTY_ACCESS_KEY: key }), key);
+  assert.equal(accessKeyFromEnv({ OPENKITTY_ACCESS_KEY: key, OPENFUSE_ACCESS_KEY: "old" }), key);
   assert.equal(accessKeyFromEnv({ OPENFUSE_ACCESS_KEY: key }), key);
-  assert.equal(accessKeyFromEnv({ OPENFUSE_ACCESS_KEY: key, OPENMUSE_ACCESS_KEY: "old" }), key);
-  // Legacy names, kept so existing installs keep working.
-  assert.equal(accessKeyFromEnv({ OPENMUSE_ACCESS_KEY: key }), key);
-  assert.equal(accessKeyFromEnv({ OPENFUSE_ACCESS_KEY: "", OPENMUSE_ACCESS_KEY: key }), key);
   assert.equal(accessKeyFromEnv({}), undefined);
-
-  const root = await mkdtemp(join(tmpdir(), "openfuse-data-dir-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
-  assert.equal(defaultDataDir(root), ".openfuse");
-  await mkdir(join(root, ".openmuse"));
-  assert.equal(defaultDataDir(root), ".openmuse");
-  await mkdir(join(root, ".openfuse"));
-  assert.equal(defaultDataDir(root), ".openfuse");
+  assert.equal(defaultDataDir, ".openkitty");
 });

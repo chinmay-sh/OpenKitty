@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import test, { type TestContext } from "node:test";
-import { EventSchemas, EventType, type RunAgentInput } from "@ag-ui/core";
+import { EventType, type RunAgentInput } from "@ag-ui/core";
+import { EventSchemas } from "@ag-ui/core/schemas";
 import { lastValueFrom, toArray } from "rxjs";
 import { createApp } from "../apps/server/src/app.ts";
 import { ConversationAgent } from "../apps/server/src/engine/conversation.ts";
 import type { CalendarEvent } from "../packages/domain/src/index.ts";
 import { encryptSecret } from "../packages/integrations/src/vault.ts";
 import { browserFixture } from "./helpers/browser.ts";
+import { jsonResult } from "./helpers/events.ts";
 import { modelFixture } from "./helpers/model.ts";
 
 const range = {
@@ -93,7 +95,7 @@ async function read(conversation: ConversationAgent) {
     result && result.type === EventType.TOOL_CALL_RESULT,
     "Expected a calendar tool result",
   );
-  return JSON.parse(result.content);
+  return jsonResult(result);
 }
 
 test("chat reads overlapping primary calendar events for its owner without creating work", async (t) => {

@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test, { type TestContext } from "node:test";
-import { EventSchemas, EventType, type RunAgentInput } from "@ag-ui/core";
+import { EventType, type RunAgentInput } from "@ag-ui/core";
+import { EventSchemas } from "@ag-ui/core/schemas";
 import { lastValueFrom, toArray } from "rxjs";
 import { createApp } from "../apps/server/src/app.ts";
 import { ConversationAgent } from "../apps/server/src/engine/conversation.ts";
 import { browserFixture } from "./helpers/browser.ts";
+import { jsonResult } from "./helpers/events.ts";
 import { modelFixture } from "./helpers/model.ts";
 
 const requestedUrl = "https://example.org/article";
@@ -89,7 +91,7 @@ test("chat browse_web emits real SDK tool events and returns observed source con
   const result = toolEvents[3];
   if (result.type !== EventType.TOOL_CALL_RESULT) throw new Error("Missing tool result");
   assert.equal(result.toolCallId, start.toolCallId);
-  const page = JSON.parse(result.content);
+  const page = jsonResult(result);
   assert.deepEqual(page, { sessionId: page.sessionId, ...observed });
   assert.match(page.sessionId, /^[a-f0-9-]{36}$/);
   assert.deepEqual(fixture.browserCalls, ["/sessions", `/sessions/${page.sessionId}/read`]);
@@ -123,7 +125,7 @@ test("chat browse_web emits an honest completed error result when navigation fai
   );
   const result = events.find((event) => event.type === EventType.TOOL_CALL_RESULT);
   assert.ok(result && result.type === EventType.TOOL_CALL_RESULT);
-  assert.deepEqual(JSON.parse(result.content), { error: "Public page could not be opened" });
+  assert.deepEqual(jsonResult(result), { error: "Public page could not be opened" });
   assert.ok(requests[1].body.includes("Public page could not be opened"));
   assert.deepEqual(fixture.browserCalls, ["/sessions"]);
   assert.equal((await fixture.db.list("local-user", "tasks")).length, 0);
@@ -224,8 +226,8 @@ test("chat searches and reads actual owner mail without creating a task or sendi
   );
   const results = events.filter((event) => event.type === EventType.TOOL_CALL_RESULT);
   assert.equal(results.length, 2);
-  const search = JSON.parse(results[0].content);
-  const read = JSON.parse(results[1].content);
+  const search = jsonResult(results[0]);
+  const read = jsonResult(results[1]);
   assert.equal(search.matches.length, 1);
   assert.equal(search.matches[0].threadId, "trip-thread");
   assert.equal("body" in search.matches[0], false);
@@ -249,7 +251,7 @@ test("chat mail tools report disconnected mail and refuse another owner's thread
     );
     const result = events.find((event) => event.type === EventType.TOOL_CALL_RESULT);
     assert.ok(result && result.type === EventType.TOOL_CALL_RESULT);
-    return JSON.parse(result.content).error;
+    return jsonResult(result).error;
   }
   assert.match(await toolError(), /disconnected/);
   await fixture.db.put("local-user", "settings", { id: "google", enabled: true });

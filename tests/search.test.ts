@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { type TestContext, test } from "node:test";
-import { EventSchemas, EventType } from "@ag-ui/core";
+import { EventType } from "@ag-ui/core";
+import { EventSchemas } from "@ag-ui/core/schemas";
+import { jsonResult } from "./helpers/events.ts";
 import { lastValueFrom, toArray } from "rxjs";
 import { createApp } from "../apps/server/src/app.ts";
 import { createStore } from "../apps/server/src/db.ts";
@@ -214,7 +216,7 @@ test("enabled native chat and delegated tasks use Parallel and deduplicate sourc
     .map((event) => EventSchemas.parse(event))
     .find((event) => event.type === EventType.TOOL_CALL_RESULT);
   assert.ok(event && event.type === EventType.TOOL_CALL_RESULT);
-  assert.deepEqual(JSON.parse(event.content).results, [searchSource]);
+  assert.deepEqual(jsonResult(event).results, [searchSource]);
   assert.ok(requests[0].body.includes('"name":"search_web"'));
   assert.ok(!requests[0].body.includes('"name":"browse_web"'));
   assert.ok(!requests[0].body.includes('"name":"read_web"'));

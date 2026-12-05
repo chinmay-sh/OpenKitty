@@ -1,8 +1,8 @@
-diff --git a/dist/streaming-fetch-BTESzLKX.cjs b/dist/streaming-fetch-BTESzLKX.cjs
-index 71a58ca403e3cbda813eb6e242e8e5c0b73cc021..9e06f7b3b8f08240fd392fec454ec1596a05bf82 100644
---- a/dist/streaming-fetch-BTESzLKX.cjs
-+++ b/dist/streaming-fetch-BTESzLKX.cjs
-@@ -135,7 +135,7 @@ function installStreamingFetch() {
+diff --git a/dist/polyfills.cjs b/dist/polyfills.cjs
+index 7ec90e7312b75f0e8e8c363d996e1bda22572e37..9a6adb4a3c337fc0fe704d742a47050177a3744c 100644
+--- a/dist/polyfills.cjs
++++ b/dist/polyfills.cjs
+@@ -153,7 +153,7 @@ function installStreamingFetch() {
  				const xhrStatusText = xhr.statusText;
  				const rawHeaders = xhr.getAllResponseHeaders() || "";
  				setTimeout(() => {
@@ -11,11 +11,11 @@ index 71a58ca403e3cbda813eb6e242e8e5c0b73cc021..9e06f7b3b8f08240fd392fec454ec159
  						fail(/* @__PURE__ */ new TypeError(`Network request to ${url} completed with status ${xhrStatus} but no response was produced. This may indicate a CORS failure, DNS error, or React Native networking issue.`));
  						return;
  					}
-diff --git a/dist/streaming-fetch-BnQh3vBz.mjs b/dist/streaming-fetch-BnQh3vBz.mjs
-index 51f19f91a590854b00b785cfbbc322ecf66cc18c..cc3b1d054b2ad2d778d0b70ed8e6a48ca46ee090 100644
---- a/dist/streaming-fetch-BnQh3vBz.mjs
-+++ b/dist/streaming-fetch-BnQh3vBz.mjs
-@@ -134,7 +134,7 @@ function installStreamingFetch() {
+diff --git a/dist/polyfills.mjs b/dist/polyfills.mjs
+index 33db3fd996f1263b89f7c944cb84ed8507ddfe85..e005a9031d639dc9cc0d5e16943f8c4e5906231b 100644
+--- a/dist/polyfills.mjs
++++ b/dist/polyfills.mjs
+@@ -153,7 +153,7 @@ function installStreamingFetch() {
  				const xhrStatusText = xhr.statusText;
  				const rawHeaders = xhr.getAllResponseHeaders() || "";
  				setTimeout(() => {
@@ -25,10 +25,10 @@ index 51f19f91a590854b00b785cfbbc322ecf66cc18c..cc3b1d054b2ad2d778d0b70ed8e6a48c
  						return;
  					}
 diff --git a/src/streaming-fetch.ts b/src/streaming-fetch.ts
-index df5e0beccc89d14c88a6b4e2bc32abee1332bb51..59f21a979dee810d83d6c5d07bb476acf550ac5a 100644
+index ff9c6e80ed9056909d0bb1f3448599d3ccaa7306..28b76e6fab0263e31d8d1583b326a6224a3150e9 100644
 --- a/src/streaming-fetch.ts
 +++ b/src/streaming-fetch.ts
-@@ -266,7 +266,7 @@ export function installStreamingFetch(): void {
+@@ -282,7 +282,7 @@ export function installStreamingFetch(): void {
          setTimeout(() => {
            // Safety net: if XHR completed but we never resolved/rejected, fail explicitly.
            // This can happen when status === 0 and onerror doesn't fire (some RN networking impls).

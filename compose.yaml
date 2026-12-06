@@ -54,6 +54,8 @@ services:
       - "${OPENKITTY_BIND:-127.0.0.1}:${OPENKITTY_PORT:-8787}:8787"
     volumes:
       - openkitty-data:/data
+    # "vault" is a private network shared only with the optional bitwarden service.
+    networks: [default, vault]
     restart: unless-stopped
     init: true
     # Optional: wait for the database when the postgres/mysql profile is active.
@@ -138,6 +140,40 @@ services:
       timeout: 5s
       retries: 3
 
+  # Optional Bitwarden sidecar, off by default. Lets the agent sign in with logins from
+  # Bitwarden cloud (US or EU) or a self-hosted Bitwarden / Vaultwarden server. It runs the
+  # official CLI's `bw serve`, reachable only by the openkitty service on the private "vault"
+  # network. Set BW_CLIENTID, BW_CLIENTSECRET, BW_PASSWORD (and BW_SERVER_URL for EU or
+  # self-hosted) plus BITWARDEN_SERVE_URL=http://bitwarden:8087 in .env, then:
+  #   docker compose --profile bitwarden up -d
+  bitwarden:
+    profiles: [bitwarden]
+    image: openkitty-bitwarden
+    build: ./infra/bitwarden
+    init: true
+    restart: unless-stopped
+    environment:
+      BW_CLIENTID: ${BW_CLIENTID:-}
+      BW_CLIENTSECRET: ${BW_CLIENTSECRET:-}
+      BW_PASSWORD: ${BW_PASSWORD:-}
+      BW_SERVER_URL: ${BW_SERVER_URL:-}
+    networks: [vault, bitwarden-egress]
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    read_only: true
+    mem_limit: 512m
+    pids_limit: 64
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8087/status"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+
   # Optional Linux computer: a restricted Docker API proxy (containers, volumes and exec only) and
   # a one-shot build of the computer image. Set COMPUTER_ENABLED=true in .env.
   # Note: anything that can create containers can effectively control the Docker host.
@@ -216,6 +252,10 @@ services:
     restart: unless-stopped
 
 networks:
+  vault:
+    internal: true
+  # The bitwarden service's own way out to the Bitwarden server; nothing else joins it.
+  bitwarden-egress:
   computer:
     # Fixed name: the server attaches each computer to it by this name.
     name: openkitty-computer

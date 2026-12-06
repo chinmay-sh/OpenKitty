@@ -162,6 +162,26 @@ Its internet access is set by `COMPUTER_INTERNET`:
 
 Changing it replaces the computer on its next start; `/workspace` is kept. Details: [COMPUTER.md](COMPUTER.md).
 
+## Website logins and Bitwarden
+
+The agent can sign in to websites with logins you save in the app under **You → Secret vault → Website logins**. It never sees the password: the server types it, only on that login's own site, and each sign-in (and each submit-like click) waits for your approval in chat unless you allow it always.
+
+Optionally it can also use your **Bitwarden** logins, from Bitwarden cloud (US or EU) or a self-hosted Bitwarden / Vaultwarden server. This is off by default. With Docker compose, the opt-in `bitwarden` service runs the Bitwarden CLI on a private network only the server can reach:
+
+```dotenv
+BITWARDEN_SERVE_URL=http://bitwarden:8087
+BW_CLIENTID=user.xxxxxxxx        # web vault: Account settings > Security > Keys > View API key
+BW_CLIENTSECRET=...
+BW_PASSWORD=...                  # master password, used to unlock the vault in the container
+BW_SERVER_URL=                   # empty = US cloud; https://vault.bitwarden.eu; or your own https server
+```
+
+```sh
+docker compose --profile bitwarden up -d
+```
+
+It pulls changes from Bitwarden every 5 minutes. Your master password sits in `.env`, so keep that file private, and use this on a single-user server only. Without Docker, run `bw serve` yourself on the same machine and set `BITWARDEN_SERVE_URL=http://127.0.0.1:8087`.
+
 ## Custom tools (MCP)
 
 Add remote MCP servers (streamable HTTP or SSE) in the app under **Apps → Custom tools (MCP)**, or ask the agent in chat ("add the MCP server at https://mcp.deepwiki.com/mcp and call it DeepWiki"). Optional auth headers are stored encrypted. Their tools appear to the agent as `mcp__<server>__<tool>`; like web content, their results are treated as untrusted data. See [apps/worker/README.md](../apps/worker/README.md) for the worker's API and network boundary.

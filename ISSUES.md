@@ -56,12 +56,9 @@ Status as of 2026-12-06. Everything below "Done" is committed on branch `app-rem
 - **Known gaps in browser form actions:** "submit" is detected by button name (a "Continue" that
   submits won't ask; an "Apply" that only opens a form asks needlessly); content inside frames
   (some payment widgets) isn't reachable; typed form data is lost if the browser idles 30 min.
-- **Bitwarden under Docker.** Website logins also read Bitwarden through `BITWARDEN_SERVE_URL`
-  (`bw serve`), and the app lists them with a "Bitwarden" tag. But the documented
-  `http://127.0.0.1:8087` only works when the server runs outside Docker; in the compose setup the
-  container can't reach a `bw serve` on the host's localhost. Needs a decision: a `bitwarden`
-  compose profile running the CLI as a sidecar, or `host.docker.internal` docs. Not tried against a
-  real Bitwarden vault yet.
+- **Bitwarden with a real vault.** The opt-in `bitwarden` compose profile (cloud US/EU or
+  self-hosted over HTTPS) is built and reaches both Bitwarden clouds, but hasn't signed in with a
+  real account yet: needs your API key and master password in `.env`.
 - **TinyFish `fetch_web`** hasn't been tried against the live TinyFish API.
 - **Agent-generated UI (CopilotKit generative UI).** CopilotKit 1.91 has
   `@copilotkit/react-native/generative-ui` (`render_ui`, A2UI): define a catalog of our gluestack

@@ -105,7 +105,7 @@ export class Bitwarden {
         signal: AbortSignal.timeout(10_000),
       });
     } catch {
-      throw new AppError("Bitwarden is unreachable. Start `bw serve` on the server.", 503);
+      throw new AppError("Bitwarden is unreachable. Start `bw serve` (or the bitwarden compose service).", 503);
     }
     const body = (await response.json().catch(() => null)) as {
       success?: boolean;
@@ -115,7 +115,7 @@ export class Bitwarden {
     if (!response.ok || !body?.success)
       throw new AppError(
         /locked/i.test(body?.message ?? "")
-          ? "Bitwarden is locked. Unlock it on the server (bw unlock) and restart bw serve."
+          ? "Bitwarden is locked. Unlock it (bw unlock) and restart bw serve, or restart the bitwarden service."
           : "Bitwarden could not be read.",
         503,
       );

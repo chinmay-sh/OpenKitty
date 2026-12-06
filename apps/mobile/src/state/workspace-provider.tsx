@@ -15,18 +15,9 @@ import { FuseApi } from "../api";
 import { WorkspaceTools } from "../chat";
 import { ChatArtifactTools } from "../chat-artifacts";
 import { ComputerDraftProvider } from "../computer-drafts";
+import { detailRoute } from "../detail-route";
 import { type Detail, WorkspaceContext } from "../workspace";
 import { ThreadsProvider } from "./threads";
-
-/**
- * Details opened with `open()` carry whole objects (a mail, a file, an action), which don't fit in
- * a URL. They wait here under a key, and the `/detail/[key]` screen reads them back.
- */
-const details = new Map<string, Detail>();
-let nextDetail = 0;
-export function takeDetail(key: string) {
-  return details.get(key);
-}
 
 /** Where each old section lives now: the five tabs, or a stack screen of its own. */
 const sectionRoutes: Record<Section, Href> = {
@@ -98,9 +89,9 @@ export function WorkspaceProvider({
     if (detail.type === "notifications") return router.push("/notifications");
     if (detail.type === "task")
       return router.push({ pathname: "/task/[id]", params: { id: detail.taskId } });
-    const key = String(++nextDetail);
-    details.set(key, detail);
-    router.push({ pathname: "/detail/[key]", params: { key } });
+    const route = detailRoute(detail);
+    if (route)
+      router.push({ pathname: "/detail/[type]", params: { type: route.type, ...route.params } });
   }, []);
   const close = useCallback(() => {
     if (router.canGoBack()) router.back();

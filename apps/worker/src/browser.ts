@@ -23,9 +23,13 @@ type Running = {
   context: BrowserContext;
   page: Page;
   touched: number;
+  /** The agent typed into this page: closing it when idle would lose the unsent form. */
+  drafting?: boolean;
   pending: Set<Promise<void>>;
   downloadError?: boolean;
 };
+/** How many frames a snapshot looks into. */
+const MAX_FRAMES = 8;
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function validateSessionId(id: unknown): string {
@@ -116,7 +120,9 @@ export async function createBrowserManager(
   }
   async function navigate(id: string, url: string) {
     const target = await validatePublicUrl(url);
-    const { page } = active(id);
+    const instance = active(id);
+    const { page } = instance;
+    instance.drafting = false; // leaving the page drops its form anyway
     try {
       await page.goto(target.url.href, { waitUntil: "domcontentloaded", timeout: 20_000 });
       // Chromium can follow redirects outside Playwright's initial route hook.
@@ -142,10 +148,29 @@ export async function createBrowserManager(
     const { page } = active(id);
     await validatePublicUrl(page.url());
     // Evaluation is fixed by the worker; callers cannot inject JavaScript.
-    const result = (await page.evaluate(
-      `(${snapshotPage.toString()})(${describeElement.toString()}, ${JSON.stringify(ELEMENT_SELECTOR)}, ${MAX_ELEMENTS})`,
-    )) as ReturnType<typeof snapshotPage>;
+    const run = (prefix: string, limit: number) =>
+      `(${snapshotPage.toString()})(${describeElement.toString()}, ${JSON.stringify(ELEMENT_SELECTOR)}, ${limit}, ${JSON.stringify(prefix)})`;
+    const result = (await page.evaluate(run("", MAX_ELEMENTS))) as ReturnType<typeof snapshotPage>;
     await validatePublicUrl(result.url);
+    // Controls inside public frames (sign-in and payment widgets) get refs like "2.5".
+    let room = MAX_ELEMENTS - result.elements.length;
+    const frames = page.frames().filter((frame) => frame !== page.mainFrame());
+    for (const [index, frame] of frames.slice(0, MAX_FRAMES).entries()) {
+      if (room <= 0) break;
+      try {
+        await validatePublicUrl(frame.url());
+        const inner = (await frame.evaluate(run(`${index + 1}.`, room))) as ReturnType<
+          typeof snapshotPage
+        >;
+        result.elements.push(...inner.elements);
+        result.moreElements ||= inner.moreElements;
+        room -= inner.elements.length;
+        if (inner.text.trim())
+          result.text += `\n\n[Frame ${index + 1}: ${inner.url}]\n${inner.text.slice(0, 5000)}`;
+      } catch {
+        // A private, blank or detached frame: leave it out.
+      }
+    }
     await refresh(id);
     return result;
   }
@@ -172,8 +197,7 @@ export async function createBrowserManager(
   /** Removes a profile and its record. `onlyClosed` refuses a running session instead of closing it. */
   async function deleteSession(id: string, onlyClosed = false) {
     if (running.has(id)) {
-      if (onlyClosed)
-        throw new WorkerError("SESSION_ACTIVE", "This browser session is open.", 409);
+      if (onlyClosed) throw new WorkerError("SESSION_ACTIVE", "This browser session is open.", 409);
       await closeSession(id);
     }
     sessions.delete(id);
@@ -314,7 +338,7 @@ export async function createBrowserManager(
   }
   const sweeper = setInterval(() => {
     for (const [id, instance] of running)
-      if (Date.now() - instance.touched > idleTimeoutMs) {
+      if (Date.now() - instance.touched > idleTimeoutMs * (instance.drafting ? 4 : 1)) {
         void serial(id, () => closeSession(id)).catch(() => {});
       }
   }, 60_000);
@@ -483,13 +507,22 @@ export async function createBrowserManager(
             );
           await page.keyboard.press(text === "Space" ? " " : text);
         } else {
-          if (typeof ref !== "string" || !/^\d{1,4}$/.test(ref))
+          if (typeof ref !== "string" || !/^(\d{1,2}\.)?\d{1,4}$/.test(ref))
             throw new WorkerError(
               "INVALID_ACTION",
               "Give the element's ref number from the snapshot.",
             );
-          // page.locator searches only the main frame, like the snapshot.
-          const target = page.locator(`[data-okitty-ref="${ref}"]`);
+          // A ref is unique on the page; find the frame that holds it ("2.5" lives in a frame).
+          let target = page.locator(`[data-okitty-ref="${ref}"]`);
+          if (ref.includes("."))
+            for (const frame of page.frames()) {
+              const candidate = frame.locator(`[data-okitty-ref="${ref}"]`);
+              if (await candidate.count().catch(() => 0)) {
+                await validatePublicUrl(frame.url());
+                target = candidate;
+                break;
+              }
+            }
           if (!(await target.count()))
             throw new WorkerError(
               "STALE_REF",
@@ -515,6 +548,7 @@ export async function createBrowserManager(
                 "Typing needs text of at most 10000 characters.",
               );
             await target.fill(text, { timeout: 10_000 });
+            active(id).drafting = true;
           } else if (action === "select") {
             if (typeof text !== "string" || text.length > 500)
               throw new WorkerError("INVALID_ACTION", "Selecting needs the option's text.");

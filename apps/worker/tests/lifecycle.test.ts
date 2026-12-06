@@ -208,6 +208,28 @@ test("real Chromium lets the agent fill a form but holds submit clicks and passw
     assert.equal(sent.text, "Sent Kit from Oslo");
     await assert.rejects(browser.act(id, { action: "click", ref: "1" }), { code: "STALE_REF" });
 
+    // A form inside a frame gets refs like "1.2" and the same submit hold.
+    await browser.navigate(id, `${fixtureOrigin}/framed`);
+    const framed = await browser.snapshot(id);
+    const inFrame = (name: string) => {
+      const found = framed.elements.find((element) => element.name === name);
+      assert.ok(found, `missing ${name} in ${JSON.stringify(framed.elements)}`);
+      assert.match(found.ref, /^1\.\d+$/);
+      return found.ref;
+    };
+    await browser.act(id, { action: "type", ref: inFrame("Full name"), text: "Ada" });
+    assert.ok(
+      "needsApproval" in
+        (await browser.act(id, { action: "click", ref: inFrame("Send application") })),
+    );
+    const framedSent = await browser.act(id, {
+      action: "click",
+      ref: inFrame("Send application"),
+      allowSubmit: true,
+    });
+    assert.ok("text" in framedSent);
+    assert.match(framedSent.text, /\[Frame 1: .*\/form\]\nSent Ada from Paris/);
+
     await browser.navigate(id, `${fixtureOrigin}/form`);
     const again = await browser.snapshot(id);
     const link = again.elements.find((element) => element.name === "Read more");

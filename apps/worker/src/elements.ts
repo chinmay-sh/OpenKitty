@@ -67,11 +67,15 @@ export function describeElement(el: Element): ElementInfo {
   return info;
 }
 
-/** Numbers the visible controls of the main document and returns them with the page text. */
+/**
+ * Numbers the visible controls of one document and returns them with its text. Frames number
+ * theirs with a prefix ("2.5"), so every ref on the page is unique.
+ */
 export function snapshotPage(
   describe: (el: Element) => ElementInfo,
   selector: string,
   limit: number,
+  prefix = "",
 ) {
   for (const old of Array.from(document.querySelectorAll("[data-okitty-ref]")))
     old.removeAttribute("data-okitty-ref");
@@ -92,7 +96,7 @@ export function snapshotPage(
       more = true;
       break;
     }
-    const ref = String(elements.length + 1);
+    const ref = prefix + String(elements.length + 1);
     el.setAttribute("data-okitty-ref", ref);
     elements.push({ ref, ...describe(el) });
   }

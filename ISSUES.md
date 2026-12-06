@@ -34,6 +34,18 @@ Status as of 2026-12-06. Everything below "Done" is committed on branch `app-rem
    invisible on dark cards. End-to-end check on a fresh Docker stack: add a website login, ask the
    agent to sign in, approve in chat, agent retries through the browser worker; delegated task ran
    and reported back. Release APK built and opened on the emulator.
+9. **Bitwarden (2026-12-06).** Opt-in `bitwarden` compose profile for Bitwarden cloud (US/EU) and
+   self-hosted servers over HTTPS; off by default. Host `bw serve` without Docker still works.
+10. **Agent-generated UI (2026-12-06).** The app sends a catalog of eight themed components
+    (InfoCard, StatGrid, ItemList, DataTable, Checklist, KeyValue, ProgressBars, Timeline) with
+    CopilotKit's generative UI; the server lets `render_ui` through and tells the agent when to
+    use it. Tested live: tables, checklists and stat tiles render in chat and survive a reload.
+11. **Detail pages are real routes (2026-12-06).** `/detail/[type]?id=…` (mail, file, browser,
+    review) or a small draft in the URL (compose, event, delegate), so a reload rebuilds the page
+    from the workspace; the in-memory `/detail/[key]` bridge is gone.
+12. **Browser forms (2026-12-06).** Snapshots also number controls inside public frames
+    (refs like `2.5`, same submit approval), and a page the agent typed into stays open 2 hours
+    idle instead of 30 minutes.
 
 ## Pending
 
@@ -53,23 +65,22 @@ Status as of 2026-12-06. Everything below "Done" is committed on branch `app-rem
 - **Real phone test** (not just the emulator), including larger system font sizes.
 
 ### Features to build or decide
-- **Known gaps in browser form actions:** "submit" is detected by button name (a "Continue" that
-  submits won't ask; an "Apply" that only opens a form asks needlessly); content inside frames
-  (some payment widgets) isn't reachable; typed form data is lost if the browser idles 30 min.
+- **Browser form limits left:** "submit" is still detected by button name and form role, so a
+  script-only "Continue" outside a form won't ask; frames on private or blank addresses are
+  skipped; typed data is still lost after 2 idle hours.
 - **Bitwarden with a real vault.** The opt-in `bitwarden` compose profile (cloud US/EU or
   self-hosted over HTTPS) is built and reaches both Bitwarden clouds, but hasn't signed in with a
   real account yet: needs your API key and master password in `.env`.
 - **TinyFish `fetch_web`** hasn't been tried against the live TinyFish API.
-- **Agent-generated UI (CopilotKit generative UI).** CopilotKit 1.91 has
-  `@copilotkit/react-native/generative-ui` (`render_ui`, A2UI): define a catalog of our gluestack
-  components (cards, lists, stats, forms, choices) the agent can compose in chat. Not started.
+- **Generative UI follow-ups:** components can't nest (the app is on zod 4; CopilotKit's
+  `child()` needs zod 3) and have no buttons that talk back to the agent yet. Not yet seen on a
+  native build against a server with this change.
 - **Calendar as scheduled tasks.** Idea from today: instead of a calendar screen, treat calendar
-  items as scheduled/recurring tasks (tasks already have a "scheduled" state). Needs a design chat.
+  items as scheduled/recurring tasks (tasks already have a "scheduled" state). Needs a design chat
+  before building: whether events live in Google Calendar (agent tools) or only in OpenKitty, and
+  how reminders differ from tasks.
 
 ### Cleanup / tech debt
-- Detail pages (mail, compose, event, review, file, browser) still go through `/detail/[key]`,
-  which holds the opened object in memory: a web reload there shows "This page is no longer open".
-  Moving them to id-based routes (`/review/[id]`, `/file/[id]`…) would fix that.
 - gluestack components are vendored under `components/ui`; files whose upstream types fail on
   React 19.2 / TS 6 are marked `// @ts-nocheck`. NativeWind is on `5.0.0-preview.4` (what gluestack
   tested); migrate when NativeWind v5 is stable (`:root.dark` selectors change there).

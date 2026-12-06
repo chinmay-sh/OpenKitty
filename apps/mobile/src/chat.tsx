@@ -1,4 +1,8 @@
 import {
+  GenerativeUIActivity,
+  isGenerativeUIActivity,
+} from "@copilotkit/react-native/generative-ui";
+import {
   type ToolMessage,
   useAgentContext,
   useRenderTool,
@@ -448,7 +452,9 @@ export function ChatScreen({
     latestUserIndex >= 0 && typeof messages[latestUserIndex]?.content === "string"
       ? messages[latestUserIndex].content
       : null;
-  const visible = messages.filter((m) => m.role === "user" || m.role === "assistant");
+  const visible = messages.filter(
+    (m) => m.role === "user" || m.role === "assistant" || isGenerativeUIActivity(m),
+  );
   const latestDesktop = messages
     .flatMap((m) => ("toolCalls" in m ? m.toolCalls || [] : []))
     .filter((call) => call.function.name === "use_desktop")
@@ -519,6 +525,13 @@ export function ChatScreen({
             />
           ) : (
             visible.map((message) => {
+              // A surface the agent drew with render_ui; it renders nothing unless aimed at chat.
+              if (isGenerativeUIActivity(message))
+                return (
+                  <View key={message.id} className="self-stretch">
+                    <GenerativeUIActivity message={message} agent={agent} />
+                  </View>
+                );
               const user = message.role === "user";
               const text =
                 typeof message.content === "string"

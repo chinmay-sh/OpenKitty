@@ -1,4 +1,5 @@
 import "../global.css";
+import { GenerativeUIProvider } from "@copilotkit/react-native/generative-ui";
 import { CopilotKitProvider } from "@copilotkit/react-native/headless";
 import { Stack } from "expo-router";
 import { DarkTheme, DefaultTheme, ThemeProvider } from "expo-router/react-navigation";
@@ -11,9 +12,10 @@ import { Splash } from "@/components/app/splash";
 import { ToastHost } from "@/components/app/toast-host";
 import { GluestackUIProvider } from "@/components/ui/gluestack-ui-provider";
 import { API_URL } from "@/src/api";
+import { generativeUI } from "@/src/generative-ui";
+import { loadPreference } from "@/src/session-store";
 import { SessionProvider, useSession } from "@/src/state/session";
 import { WorkspaceProvider } from "@/src/state/workspace-provider";
-import { loadPreference } from "@/src/session-store";
 import { setThemeMode, usePalette, useThemeMode } from "@/src/theme/palette";
 
 // A screen that throws while rendering shows an error with a retry instead of closing the app.
@@ -77,18 +79,21 @@ function Gate() {
       runtimeUrl={`${API_URL}/api/copilotkit`}
       headers={{ Authorization: `Bearer ${token}` }}
     >
-      <WorkspaceProvider
-        token={token}
-        onSignOut={signOut}
-        splash={({ error, retry }) => <Splash error={error} onRetry={retry} />}
-      >
-        {({ toast, clearToast }) => (
-          <>
-            <Screens signedIn />
-            <ToastHost message={toast} onDismiss={clearToast} />
-          </>
-        )}
-      </WorkspaceProvider>
+      {/* The catalog the agent can render in chat with render_ui. */}
+      <GenerativeUIProvider ui={generativeUI}>
+        <WorkspaceProvider
+          token={token}
+          onSignOut={signOut}
+          splash={({ error, retry }) => <Splash error={error} onRetry={retry} />}
+        >
+          {({ toast, clearToast }) => (
+            <>
+              <Screens signedIn />
+              <ToastHost message={toast} onDismiss={clearToast} />
+            </>
+          )}
+        </WorkspaceProvider>
+      </GenerativeUIProvider>
     </CopilotKitProvider>
   );
 }
@@ -111,7 +116,7 @@ function Screens({ signedIn }: { signedIn: boolean }) {
       </Stack.Protected>
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="detail/[key]" options={{ title: "" }} />
+        <Stack.Screen name="detail/[type]" options={{ title: "" }} />
         <Stack.Screen name="chats" options={{ title: "Chats" }} />
         <Stack.Screen name="files" options={{ title: "Documents" }} />
         <Stack.Screen name="settings" options={{ headerShown: false }} />

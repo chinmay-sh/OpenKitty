@@ -50,6 +50,8 @@ export async function createBrowserFixture(options: { host?: string; port?: numb
       body = `<form id="f"><input type="email" name="email"></form><script>f.onsubmit = (e) => { e.preventDefault(); const user = f.email.value; f.innerHTML = '<input type="password" name="pw">'; f.onsubmit = (e) => { e.preventDefault(); document.body.textContent = "Welcome " + user + (f.pw.value === "hunter2-secret" ? " ok" : " bad"); }; };</script>`;
     else if (path === "/form")
       body = `<form id="f"><label>Full name <input name="name"></label><input type="password" name="pw" aria-label="Password"><select name="city"><option>Paris</option><option>Oslo</option></select><a href="/page">Read more</a><button>Send application</button></form><script>f.onsubmit = (e) => { e.preventDefault(); document.body.textContent = "Sent " + f.name.value + " from " + f.city.value; };</script>`;
+    else if (path === "/framed")
+      body = `<p>Checkout</p><iframe src="/form" width="500" height="300"></iframe>`;
     else if (path === "/favicon.ico") {
       response.writeHead(204);
       response.end();

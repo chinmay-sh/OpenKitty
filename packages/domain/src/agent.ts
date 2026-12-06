@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { type TaskSchedule, taskScheduleSchema } from "./schedule.ts";
+
+export * from "./schedule.ts";
 
 export type TaskStatus =
   | "queued"
@@ -38,6 +41,8 @@ export interface AgentTask {
   createdAt: string;
   updatedAt: string;
   nextRunAt?: string;
+  /** Set for tasks that start later or repeat; nextRunAt holds the upcoming run. */
+  schedule?: TaskSchedule;
   leaseId?: string | null;
   leaseUntil?: string | null;
   attempts: number;
@@ -139,6 +144,9 @@ export const createTaskSchema = z.object({
   goalId: z.string().optional(),
   milestoneId: z.string().min(1).max(200).optional(),
   input: z.record(z.string(), z.unknown()).default({}),
+  schedule: taskScheduleSchema
+    .optional()
+    .describe("Only to do the job later or on a repeat (reminders, routines); omit to start now"),
 });
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;
 export const monitorInputSchema = z

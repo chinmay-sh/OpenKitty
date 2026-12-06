@@ -18,6 +18,12 @@ import type {
 } from "../../../packages/domain/src/agent";
 import { useAgentWorkspace } from "./agent-workspace";
 
+import {
+  defaultScheduleDraft,
+  type ScheduleDraft,
+  ScheduleFields,
+  scheduleFromDraft,
+} from "./schedule-fields";
 import { Sheet } from "./ui";
 import { useWorkspace } from "./workspace";
 
@@ -481,6 +487,7 @@ export function DelegateSheet({ goalId, milestoneId }: { goalId?: string; milest
   );
   const [messageId, setMessageId] = useState("");
   const [csv, setCsv] = useState("");
+  const [when, setWhen] = useState<ScheduleDraft>(defaultScheduleDraft);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function submit() {
@@ -489,6 +496,8 @@ export function DelegateSheet({ goalId, milestoneId }: { goalId?: string; milest
     setBusy(true);
     setError("");
     try {
+      const timing = scheduleFromDraft(when);
+      if (timing.error) throw new Error(timing.error);
       const input = {
         title,
         prompt: prompt.trim(),
@@ -496,6 +505,7 @@ export function DelegateSheet({ goalId, milestoneId }: { goalId?: string; milest
         goalId,
         milestoneId,
         input: kind === "finance" ? { csv } : kind === "document" ? { messageId } : {},
+        ...(timing.schedule ? { schedule: timing.schedule } : {}),
       };
       const serialized = JSON.stringify(input);
       if (submission.current?.input !== serialized)
@@ -644,6 +654,7 @@ export function DelegateSheet({ goalId, milestoneId }: { goalId?: string; milest
             spending summaries have guided workflows.
           </UIText>
         )}
+        <ScheduleFields value={when} onChange={setWhen} />
         {!!error && (
           <UIText accessibilityRole="alert" className="text-sm text-destructive">
             {error}
@@ -655,7 +666,9 @@ export function DelegateSheet({ goalId, milestoneId }: { goalId?: string; milest
           onPress={() => void submit()}
         >
           {busy && <ButtonSpinner className="text-primary-foreground" />}
-          <ButtonText className="text-base font-semibold">Delegate task</ButtonText>
+          <ButtonText className="text-base font-semibold">
+            {when.later ? "Schedule task" : "Delegate task"}
+          </ButtonText>
         </UIButton>
       </View>
     </Sheet>

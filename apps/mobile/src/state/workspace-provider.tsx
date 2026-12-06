@@ -28,9 +28,6 @@ const sectionRoutes: Record<Section, Href> = {
   goals: "/plans",
   apps: "/you",
   connections: "/you",
-  // Mail and calendar have no screens of their own; the agent reaches them through Google.
-  mail: "/you",
-  calendar: "/you",
   files: "/files",
   browser: "/computer",
 };

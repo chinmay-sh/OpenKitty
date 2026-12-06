@@ -46,6 +46,11 @@ Status as of 2026-12-06. Everything below "Done" is committed on branch `app-rem
 12. **Browser forms (2026-12-06).** Snapshots also number controls inside public frames
     (refs like `2.5`, same submit approval), and a page the agent typed into stays open 2 hours
     idle instead of 30 minutes.
+13. **Scheduled tasks instead of a calendar (2026-12-06).** Tasks can start later and repeat
+    (daily, weekdays, weekly, monthly) in the user's time zone, DST-safe. The agent schedules
+    reminders and routines from chat; the delegate form has When / Repeat; the Tasks tab has an
+    "Upcoming" section. Each run notifies and the task goes back to "scheduled". Calendar items
+    were dropped by decision; Google Calendar stays reachable through the agent's tools.
 
 ## Pending
 
@@ -75,10 +80,6 @@ Status as of 2026-12-06. Everything below "Done" is committed on branch `app-rem
 - **Generative UI follow-ups:** components can't nest (the app is on zod 4; CopilotKit's
   `child()` needs zod 3) and have no buttons that talk back to the agent yet. Not yet seen on a
   native build against a server with this change.
-- **Calendar as scheduled tasks.** Idea from today: instead of a calendar screen, treat calendar
-  items as scheduled/recurring tasks (tasks already have a "scheduled" state). Needs a design chat
-  before building: whether events live in Google Calendar (agent tools) or only in OpenKitty, and
-  how reminders differ from tasks.
 
 ### Cleanup / tech debt
 - gluestack components are vendored under `components/ui`; files whose upstream types fail on

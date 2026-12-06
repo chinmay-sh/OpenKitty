@@ -14,6 +14,7 @@ import {
   type Idea,
   type Monitor,
   monitorInputSchema,
+  nextRunAfter,
   type RunEvent,
 } from "../../../../packages/domain/src/agent.ts";
 import type {
@@ -244,6 +245,9 @@ export class AgentService {
           : input.kind === "finance"
             ? ["Validate transactions", "Calculate the summary", "Save your tracker"]
             : ["Understand the outcome", "Plan the work", "Use connected tools", "Return a result"];
+    // A start more than a minute away waits as "scheduled"; the worker picks it up when due.
+    const startAt = input.schedule ? Date.parse(input.schedule.at) : Number.NaN;
+    const later = startAt > Date.now() + 60_000;
     const task: AgentTask = {
       id,
       title: input.title ?? input.prompt.slice(0, 90),
@@ -251,7 +255,13 @@ export class AgentService {
       kind: input.kind,
       goalId: input.goalId,
       milestoneId: input.milestoneId,
-      status: held || goal?.status === "paused" ? "paused" : "queued",
+      status: held || goal?.status === "paused" ? "paused" : later ? "scheduled" : "queued",
+      ...(input.schedule
+        ? {
+            schedule: input.schedule,
+            nextRunAt: new Date(later ? startAt : Date.now()).toISOString(),
+          }
+        : {}),
       plan: titles.map((title, i) => ({ id: String(i), title, status: "pending" })),
       evidence: [],
       input: input.input,
@@ -300,7 +310,9 @@ export class AgentService {
           ? "paused"
           : task.actionId
             ? "waiting_approval"
-            : "queued";
+            : task.schedule && Date.parse(task.nextRunAt ?? "") > Date.now()
+              ? "scheduled"
+              : "queued";
     if (action === "retry" && task.actionId) {
       const a = await this.db.get<ActionProposal>(owner, "actions", task.actionId);
       if (a && a.status !== "succeeded")
@@ -939,13 +951,15 @@ export class AgentService {
   }
   private async publishOutcome(owner: string, saved: AgentTask) {
     const task = await this.getTask(owner, saved.id);
+    // A repeating task notifies on every run, so each run needs its own notification key.
+    const run = task.schedule ? `:${task.attempts}` : "";
     if (task.status === "succeeded") {
       await this.notify(
         owner,
         task.title,
         task.result ?? "Work completed",
         task.id,
-        `task-done:${task.id}`,
+        `task-done:${task.id}${run}`,
       );
       if (task.goalId && !task.milestoneId) {
         for (let attempt = 0; attempt < 8; attempt++) {
@@ -996,6 +1010,35 @@ export class AgentService {
       .safeParse(task.state.notice);
     if ((task.status === "scheduled" || (task.status === "paused" && task.error)) && notice.success)
       await this.notify(owner, notice.data.title, notice.data.body, task.id, notice.data.key);
+    // A repeating task goes back to "scheduled" after each finished run, with a fresh plan and
+    // state for the next one; its result, error, evidence and files stay visible meanwhile.
+    if (task.schedule?.repeat && (task.status === "succeeded" || task.status === "failed")) {
+      const next = nextRunAfter(task.schedule, Date.now());
+      if (
+        next &&
+        (await this.db.compareAndSwap<AgentTask>(
+          owner,
+          "tasks",
+          task.id,
+          { status: task.status, leaseId: null },
+          {
+            status: "scheduled",
+            nextRunAt: next,
+            plan: task.plan.map(({ id, title }) => ({ id, title, status: "pending" })),
+            state: { connectionId: task.state.connectionId ?? null },
+            updatedAt: date(),
+          },
+        ))
+      )
+        await this.db.put(owner, "run-events", {
+          id: randomUUID(),
+          taskId: task.id,
+          kind: "status",
+          date: date(),
+          title: "Next run scheduled",
+          detail: next,
+        });
+    }
     // A watch pauses after repeated failures only once that task outcome has committed.
     if (task.kind === "monitor" && task.status === "paused" && task.error)
       await this.db.compareAndSwap(

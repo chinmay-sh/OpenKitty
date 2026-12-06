@@ -4,8 +4,6 @@ export type WorkspaceMode = "sample" | "live";
 export type Section =
   | "today"
   | "chat"
-  | "mail"
-  | "calendar"
   | "browser"
   | "files"
   | "activity"

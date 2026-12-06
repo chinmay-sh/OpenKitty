@@ -1,15 +1,12 @@
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import {
-  CalendarDays,
   Check,
-  Clock3,
   Download,
   Edit3,
   ExternalLink,
   FileText,
   Globe2,
-  Mail as MailIcon,
   Reply,
   RotateCw,
   Save,
@@ -48,10 +45,9 @@ import { browserAddress, browserSite } from "./browser-address";
 import DateTimeEditor from "./DateTimeEditor";
 import { localDateTime, zonedInstant } from "./date-time";
 import PdfReader from "./PdfReader";
-import { CheckRow, dateLabel, Empty, Field, LinkRow, resultSummary, Sheet, timeLabel } from "./ui";
+import { CheckRow, dateLabel, Empty, Field, resultSummary, Sheet, timeLabel } from "./ui";
 import { type Detail, useWorkspace } from "./workspace";
 export function Details({ detail }: { detail: Detail }) {
-  const { close, navigate } = useWorkspace();
   if (detail.type === "delegate")
     return (
       <DelegateSheet
@@ -67,28 +63,7 @@ export function Details({ detail }: { detail: Detail }) {
   if (detail.type === "file") return <FileDetail file={detail.file} />;
   if (detail.type === "review") return <ReviewDetail initial={detail.action} />;
   if (detail.type === "browser") return <BrowserDetail initial={detail.browser} />;
-  return (
-    <Sheet title="Your workspace" subtitle="A little room for everything.">
-      {[
-        { section: "mail" as const, title: "Mail", icon: MailIcon },
-        { section: "calendar" as const, title: "Calendar", icon: CalendarDays },
-        { section: "browser" as const, title: "Browser", icon: Globe2 },
-        { section: "files" as const, title: "Files", icon: FileText },
-        { section: "activity" as const, title: "Activity", icon: Clock3 },
-        { section: "connections" as const, title: "Connections", icon: ShieldCheck },
-      ].map((item) => (
-        <LinkRow
-          key={item.section}
-          title={item.title}
-          icon={item.icon}
-          onPress={() => {
-            navigate(item.section);
-            close();
-          }}
-        />
-      ))}
-    </Sheet>
-  );
+  return null;
 }
 function MailDetail({ mail: m }: { mail: Mail }) {
   const { workspace: w, api, refresh, open } = useWorkspace();

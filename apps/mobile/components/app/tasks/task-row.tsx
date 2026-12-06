@@ -11,6 +11,7 @@ import {
 } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 import { Text } from "@/components/ui/text";
+import { scheduleText } from "@/src/schedule-text";
 import { resultSummary } from "@/src/ui";
 import type { AgentTask, TaskStatus } from "../../../../../packages/domain/src/agent";
 
@@ -33,6 +34,8 @@ export function TaskRow({ task, onPress }: { task: AgentTask; onPress: () => voi
   const done = task.plan.filter((step) => step.status === "succeeded").length;
   const next = task.plan.find((step) => ["running", "waiting"].includes(step.status));
   const summary = task.question || task.error || resultSummary(task.result || next?.title || "");
+  // A task waiting for its next scheduled run shows when, instead of step progress.
+  const when = task.status === "scheduled" ? scheduleText(task) : null;
   return (
     <Pressable
       accessibilityRole="button"
@@ -55,12 +58,16 @@ export function TaskRow({ task, onPress }: { task: AgentTask; onPress: () => voi
             <Text className="text-xs font-medium" style={{ color: look.tint }}>
               {look.label}
             </Text>
-            {task.plan.length ? ` · ${done} of ${task.plan.length} steps` : ""}
+            {when
+              ? ` · ${when}`
+              : task.plan.length
+                ? ` · ${done} of ${task.plan.length} steps`
+                : ""}
           </Text>
         </View>
         <ChevronRight size={18} color="#A1A1AA" />
       </View>
-      {task.plan.length > 0 && task.status !== "succeeded" && (
+      {task.plan.length > 0 && task.status !== "succeeded" && !when && (
         <View className="h-1.5 overflow-hidden rounded-full bg-muted">
           <View
             className="h-1.5 rounded-full bg-primary"

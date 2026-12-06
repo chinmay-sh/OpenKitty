@@ -21,8 +21,7 @@ export type Detail =
   | { type: "task"; taskId: string }
   | { type: "delegate"; goalId?: string; milestoneId?: string }
   | { type: "notifications" }
-  | { type: "computer" }
-  | { type: "menu" };
+  | { type: "computer" };
 export interface WorkspaceContextValue {
   workspace: Workspace;
   api: FuseApi;

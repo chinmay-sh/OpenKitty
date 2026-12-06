@@ -23,8 +23,14 @@ export default function TasksTab() {
     (t) => t.status === "waiting_approval" || t.status === "waiting_input",
   );
   const reviews = workspace.actions.filter((a) => a.status === "awaiting_review");
-  const shown = tasks.filter((t) =>
-    view === "done" ? finished.includes(t.status) : !finished.includes(t.status),
+  // Scheduled and repeating jobs (not page watches, which live under Plans → Tracking).
+  const upcoming = tasks
+    .filter((t) => t.status === "scheduled" && t.schedule)
+    .sort((a, b) => (a.nextRunAt ?? "").localeCompare(b.nextRunAt ?? ""));
+  const shown = tasks.filter(
+    (t) =>
+      !upcoming.includes(t) &&
+      (view === "done" ? finished.includes(t.status) : !finished.includes(t.status)),
   );
   return (
     <Page title="Tasks">
@@ -59,6 +65,19 @@ export default function TasksTab() {
               </Pressable>
             ))}
             {waitingTasks.map((task) => (
+              <TaskRow
+                key={task.id}
+                task={task}
+                onPress={() => open({ type: "task", taskId: task.id })}
+              />
+            ))}
+          </View>
+        )}
+
+        {upcoming.length > 0 && (
+          <View className="gap-3">
+            <SectionTitle>Upcoming</SectionTitle>
+            {upcoming.map((task) => (
               <TaskRow
                 key={task.id}
                 task={task}

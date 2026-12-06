@@ -45,8 +45,9 @@ Any small Linux server works: 1 vCPU and 2 GB RAM for chat and tasks, 4 GB if yo
    TZ=Europe/Berlin                  # the daily usage cap resets at local midnight
    WORKER_TOKEN=<openssl rand -hex 24>   # for --profile browser
    COMPUTER_ENABLED=true             # for --profile computer
+   COMPOSE_PROFILES=browser,computer     # optional services that every `up` starts
    ```
-   Then `docker compose --profile browser --profile computer up -d` (leave out the profiles you don't want).
+   Then `docker compose up -d` again. Without `COMPOSE_PROFILES`, plain `up` starts only the `openkitty` container (or pass `--profile browser --profile computer` each time). The browser and computer images build on the server the first time, which takes a few minutes.
 4. **Reach it securely.** The server listens on `127.0.0.1:8787` only, so nothing is exposed until you choose a way in:
    - **Tailscale** (recommended, private to your devices) or a **Cloudflare Tunnel**: see [Remote access](#remote-access). Neither needs an open port.
    - **Your own domain** with a reverse proxy on the host, for example [Caddy](https://caddyserver.com), which gets HTTPS certificates automatically. A `Caddyfile` with
@@ -77,10 +78,12 @@ To upgrade:
 
 ```sh
 git pull
-docker compose pull && docker compose up -d
+docker compose pull openkitty
+docker compose build browser computer-proxy computer-image   # only if you use those profiles
+docker compose up -d
 ```
 
-Add your `--profile` flags to `up -d`. Pin a release instead of `latest` with `OPENKITTY_VERSION=0.1.0` in `.env`.
+Add your `--profile` flags to `up -d` unless `COMPOSE_PROFILES` is set in `.env`. Pin a release instead of `latest` with `OPENKITTY_VERSION=0.2.0` in `.env`; a pinned version stays put until you change it.
 
 ## Choose a database
 
@@ -119,9 +122,9 @@ The API sends an SSE keepalive every 15 seconds so tunnels do not drop long repl
 
 ### Cloudflare Tunnel
 
-1. In Cloudflare Zero Trust, create a tunnel and copy its token to `TUNNEL_TOKEN` in `.env`.
-2. Set the tunnel's public hostname service to `http://openkitty:8787`.
-3. Start it: `docker compose --profile cloudflare up --build -d`.
+1. In Cloudflare Zero Trust (**Networks → Tunnels → Create a tunnel → Cloudflared**), create a tunnel and copy its token (the string after `--token` in the install command; you don't run that command) to `TUNNEL_TOKEN` in `.env`.
+2. Add a public hostname with service type **HTTP** and URL `openkitty:8787` (the container's name on the Compose network, not `localhost`).
+3. Start it: add `cloudflare` to `COMPOSE_PROFILES` in `.env` and run `docker compose up -d` (or `docker compose --profile cloudflare up -d`).
 4. Set `PUBLIC_API_URL=https://<your hostname>` and `TRUST_PROXY=true`.
 
 Optional: put Cloudflare Access in front of the tunnel for an extra login layer.
@@ -245,8 +248,8 @@ Sign in with your server URL and access key. Device sessions last 30 days and sl
 Pushing a version tag builds and publishes everything; nothing else runs automatically (the regular CI workflow is manual-only, started from the Actions tab).
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.2.0
+git push origin v0.2.0
 ```
 
 The `Release` workflow then:
@@ -261,7 +264,7 @@ Tags with a hyphen (for example `v0.2.0-beta.1`) become pre-releases and do not 
 Notes:
 
 - For a private repository the image is private too: run `docker login ghcr.io` with a token that has `read:packages`, or make the package public in its GitHub settings.
-- `compose.yaml` already uses the published image (`ghcr.io/chinmay-sh/openkitty:latest`); set `OPENKITTY_VERSION=0.1.0` in `.env` to pin a release, then `docker compose pull && docker compose up -d`.
+- `compose.yaml` already uses the published image (`ghcr.io/chinmay-sh/openkitty:latest`); set `OPENKITTY_VERSION=0.2.0` in `.env` to pin a release, then `docker compose pull openkitty && docker compose up -d`.
 - The APK is signed with the default debug key from the Expo template. That is fine for sideloading and updates install over each other; Play Store publishing needs your own signing key.
 
 ## Run without Docker

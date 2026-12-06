@@ -90,7 +90,7 @@ Your phone has to reach the server. Pick one:
 | **Tailscale** (anywhere, private) | `docker compose --profile tailscale up -d` with `TS_AUTHKEY` set → `https://openkitty.<tailnet>.ts.net` |
 | **Cloudflare Tunnel** (anywhere, public URL) | `docker compose --profile cloudflare up -d` with `TUNNEL_TOKEN` set → your hostname |
 
-For a tunnel, also set `PUBLIC_API_URL=https://<that-address>` and `TRUST_PROXY=true`. Step-by-step: [remote access](docs/SELF-HOSTING.md#remote-access).
+For a tunnel, also set `PUBLIC_API_URL=https://<that-address>` and `TRUST_PROXY=true`. Step-by-step: [Cloudflare Tunnel setup](#everything-on-a-server-behind-a-cloudflare-tunnel) or [remote access](docs/SELF-HOSTING.md#remote-access).
 
 ## ⚙️ Configuration
 
@@ -129,7 +129,13 @@ Web search is on by default. Set `TINYFISH_API_KEY` to use [TinyFish Search](htt
 
 ## 🧩 Optional services
 
-Enable any combination with `--profile`:
+Plain `docker compose up -d` starts only the `openkitty` container. The extras are Compose profiles. List the ones you want in `.env` once, and every `docker compose up -d` starts them too:
+
+```env
+COMPOSE_PROFILES=browser,computer,cloudflare
+```
+
+(Or pass them each time: `docker compose --profile browser --profile computer up -d`.)
 
 | Profile | Adds |
 | --- | --- |
@@ -139,9 +145,52 @@ Enable any combination with `--profile`:
 | `tailscale` | Private HTTPS access from any of your devices. |
 | `cloudflare` | A Cloudflare Tunnel to a public hostname (optionally behind Cloudflare Access). |
 
+The browser and computer images are built on your machine. The first `up` builds them, which takes a few minutes.
+
+### Everything on a server, behind a Cloudflare Tunnel
+
+The server gets a public `https://` address with no open ports, plus the browser and the Linux computer.
+
+1. **Create the tunnel.** In the [Cloudflare Zero Trust dashboard](https://one.dash.cloudflare.com), go to **Networks → Tunnels → Create a tunnel** and pick **Cloudflared**. Copy the token: the long string after `--token` in the install command. You don't need to run that command, because Compose runs `cloudflared` for you.
+2. **Add a public hostname** to the tunnel, for example `openkitty.example.com`. Set the service type to **HTTP** and the URL to **`openkitty:8787`**: that's the container's name on the Compose network, not `localhost`.
+3. **Write `.env`** next to `compose.yaml`:
+   ```env
+   COMPOSE_PROFILES=browser,computer,cloudflare
+
+   MODEL=openai/<model-id>
+   OPENAI_API_KEY=sk-...
+
+   TUNNEL_TOKEN=<token from step 1>
+   PUBLIC_API_URL=https://openkitty.example.com
+   TRUST_PROXY=true
+
+   WORKER_TOKEN=<output of: openssl rand -hex 24>
+   COMPUTER_ENABLED=true
+   ```
+4. **Start it** and get your access key:
+   ```bash
+   docker compose up -d
+   docker compose ps                          # openkitty, browser, cloudflared, docker-proxy, computer-proxy
+   docker compose logs openkitty | grep "Access key"
+   ```
+5. Open `https://openkitty.example.com`, or enter that address in the app.
+
+**To update later:**
+
 ```bash
-docker compose --profile browser --profile computer up -d
+git pull
+docker compose pull openkitty                       # new server image
+docker compose build browser computer-proxy computer-image   # rebuild the local images
+docker compose up -d
 ```
+
+Check the setup if something is missing:
+- **Only `openkitty` started:** `COMPOSE_PROFILES` isn't in the `.env` in that folder.
+- **The browser or computer is "not configured" in the app:** `WORKER_TOKEN` or `COMPUTER_ENABLED` is missing.
+- **The tunnel gives a 502:** the hostname's URL isn't `openkitty:8787`.
+- **Previews or PDFs don't open:** `PUBLIC_API_URL` isn't your tunnel address.
+
+You can also put [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/) in front of the hostname for an extra login. The Android app can't get through an Access login page, so use it only if you're on the web. Other ways in (Tailscale, Caddy) are covered in the [self-hosting guide](docs/SELF-HOSTING.md#remote-access).
 
 **Browser sessions.** Each chat gets its own browser session (cookies and profile). Open sessions close after 30 idle minutes and reopen at the last page. Closed sessions unused for `BROWSER_SESSION_RETENTION_DAYS` (default 14; `0` keeps them) are deleted, and deleting a chat deletes its session. When the worker's 20 saved profiles are full, the least recently used closed session is deleted to make room. Open sessions and sessions an unfinished task uses are never deleted automatically. To delete one yourself: `DELETE /api/browsers/:id` closes it if open, then deletes its profile and record (`409` while a task uses it).
 

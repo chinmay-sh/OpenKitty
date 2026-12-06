@@ -47,7 +47,8 @@ FROM node:24-bookworm-slim AS runtime
 # Docker CLI for the optional Linux computer (compose profile "computer"); unused otherwise.
 COPY --from=docker:27-cli /usr/local/bin/docker /usr/local/bin/docker
 
-RUN npm install -g pnpm@11.19.0 \
+# Bitwarden CLI: used only when BW_CLIENTID, BW_CLIENTSECRET and BW_PASSWORD are set.
+RUN npm install -g pnpm@11.19.0 @bitwarden/cli@2026.11.1 \
     && groupadd --gid 10001 openkitty \
     && useradd --uid 10001 --gid openkitty --create-home --shell /usr/sbin/nologin openkitty \
     && mkdir /data \

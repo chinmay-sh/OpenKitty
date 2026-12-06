@@ -97,7 +97,11 @@ type BwItem = z.infer<typeof bwItemSchema>;
  * installs, add an owner binding before offering it on shared servers.
  */
 export class Bitwarden {
-  constructor(private readonly baseUrl: string) {}
+  constructor(
+    private readonly baseUrl: string,
+    /** Why the server's own Bitwarden client isn't ready (signing in, failed), if it runs one. */
+    private readonly problem?: () => string | undefined,
+  ) {}
   private async get(path: string) {
     let response: Response;
     try {
@@ -105,7 +109,10 @@ export class Bitwarden {
         signal: AbortSignal.timeout(10_000),
       });
     } catch {
-      throw new AppError("Bitwarden is unreachable. Start `bw serve` (or the bitwarden compose service).", 503);
+      throw new AppError(
+        this.problem?.() ?? "Bitwarden is unreachable. Check that `bw serve` is running.",
+        503,
+      );
     }
     const body = (await response.json().catch(() => null)) as {
       success?: boolean;
@@ -115,7 +122,7 @@ export class Bitwarden {
     if (!response.ok || !body?.success)
       throw new AppError(
         /locked/i.test(body?.message ?? "")
-          ? "Bitwarden is locked. Unlock it (bw unlock) and restart bw serve, or restart the bitwarden service."
+          ? "Bitwarden is locked. Unlock it (bw unlock) and restart bw serve, or restart the server."
           : "Bitwarden could not be read.",
         503,
       );
@@ -153,8 +160,9 @@ export class Logins {
     private readonly encryptionKey?: string,
     bitwardenUrl?: string,
     private readonly now: () => number = Date.now,
+    bitwardenProblem?: () => string | undefined,
   ) {
-    if (bitwardenUrl) this.bitwarden = new Bitwarden(bitwardenUrl);
+    if (bitwardenUrl) this.bitwarden = new Bitwarden(bitwardenUrl, bitwardenProblem);
   }
 
   private key() {

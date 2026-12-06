@@ -1,3 +1,13 @@
+/** A failed API call, with its HTTP status (404 from an older server, for example). */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 /**
  * Read an API response without assuming every route answers with JSON.
  * Plain-text 404s, proxy HTML pages and empty bodies must not surface as
@@ -14,8 +24,9 @@ export async function readApiPayload<T>(response: Response, fallback?: string): 
   if (!response.ok) {
     const error =
       payload && typeof payload === "object" ? (payload as { error?: unknown }).error : undefined;
-    throw new Error(
+    throw new ApiError(
       typeof error === "string" ? error : (fallback ?? `Request failed (${response.status})`),
+      response.status,
     );
   }
   if (payload === undefined)

@@ -51,8 +51,10 @@ export interface Config {
   googleRedirectUri: string;
   workerUrl?: string;
   workerToken?: string;
-  /** Bitwarden CLI local API (`bw serve`), read for website logins. */
+  /** An external Bitwarden CLI local API (`bw serve`), read for website logins. */
   bitwardenUrl?: string;
+  /** Bitwarden login the server runs the CLI with itself (cloud unless serverUrl is set). */
+  bitwarden?: { clientId: string; clientSecret: string; password: string; serverUrl?: string };
   /** Closed browser sessions unused this many days are deleted; 0 keeps them. Default 14. */
   browserRetentionDays?: number;
   taskWorkerEnabled?: boolean;
@@ -181,6 +183,17 @@ export function readConfig(): Config {
     workerUrl: browserWorkerUrl(process.env.BROWSER_WORKER_URL),
     workerToken: process.env.WORKER_TOKEN,
     bitwardenUrl: process.env.BITWARDEN_SERVE_URL?.trim() || undefined,
+    bitwarden:
+      process.env.BW_CLIENTID?.trim() &&
+      process.env.BW_CLIENTSECRET?.trim() &&
+      process.env.BW_PASSWORD
+        ? {
+            clientId: process.env.BW_CLIENTID.trim(),
+            clientSecret: process.env.BW_CLIENTSECRET.trim(),
+            password: process.env.BW_PASSWORD,
+            serverUrl: process.env.BW_SERVER_URL?.trim() || undefined,
+          }
+        : undefined,
     browserRetentionDays,
     taskWorkerEnabled: process.env.TASK_WORKER_ENABLED !== "false",
     webSearchEnabled: process.env.WEB_SEARCH_ENABLED !== "false",

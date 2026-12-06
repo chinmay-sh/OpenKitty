@@ -25,6 +25,7 @@ import type {
   ProposalInput,
 } from "../../../../packages/domain/src/index.ts";
 import type { ActionService } from "../actions.ts";
+import { BitwardenCli } from "../bitwarden-cli.ts";
 import type { BrowserService } from "../browser.ts";
 import { ChatArtifacts } from "../chat-artifacts.ts";
 import { ComputerService } from "../computer.ts";
@@ -63,6 +64,7 @@ export class AgentService {
   readonly usage: Usage;
   readonly vault: Vault;
   readonly logins: Logins;
+  private readonly bitwardenCli?: BitwardenCli;
   readonly mcp: McpService;
   readonly skills: SkillsService;
   readonly artifacts: ChatArtifacts;
@@ -81,7 +83,19 @@ export class AgentService {
     this.search = new SearchService(db);
     this.usage = new Usage(db);
     this.vault = new Vault(db, config.encryptionKey);
-    this.logins = new Logins(db, config.encryptionKey, config.bitwardenUrl);
+    // An external `bw serve` wins; otherwise the server runs the Bitwarden CLI itself from .env.
+    if (!config.bitwardenUrl && config.bitwarden)
+      this.bitwardenCli = new BitwardenCli({
+        ...config.bitwarden,
+        port: Number(process.env.BW_SERVE_PORT) || 8087,
+      });
+    this.logins = new Logins(
+      db,
+      config.encryptionKey,
+      config.bitwardenUrl ?? this.bitwardenCli?.url,
+      undefined,
+      () => this.bitwardenCli?.problem(),
+    );
     this.mcp = new McpService(db, config.encryptionKey);
     this.skills = new SkillsService(db);
     this.artifacts = new ChatArtifacts(db);
@@ -92,6 +106,7 @@ export class AgentService {
   }
   start() {
     this.worker.start();
+    void this.bitwardenCli?.start();
     // Maintenance is independent of the HTTP response and reconciles durable records.
     void this.maintain().catch((error) => backgroundFailure("initial maintenance", error));
     this.maintenance = setInterval(() => {
@@ -99,6 +114,7 @@ export class AgentService {
     }, 60000);
   }
   async stop() {
+    await this.bitwardenCli?.stop();
     if (this.maintenance) clearInterval(this.maintenance);
     this.maintenance = undefined;
     await this.worker.stop();

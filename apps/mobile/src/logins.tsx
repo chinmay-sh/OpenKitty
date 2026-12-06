@@ -6,6 +6,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
+import { ApiError } from "./api-response";
 import { relativeDate } from "./ui";
 import { useWorkspace } from "./workspace";
 
@@ -94,6 +95,8 @@ export function LoginsSection() {
   const [confirmHost, setConfirmHost] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  /** The server predates website logins (no /api/logins). */
+  const [outdated, setOutdated] = useState(false);
   useEffect(() => {
     let cancelled = false;
     api
@@ -102,7 +105,9 @@ export function LoginsSection() {
         if (!cancelled) setData(result);
       })
       .catch((e: unknown) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
+        if (cancelled) return;
+        if (e instanceof ApiError && e.status === 404) setOutdated(true);
+        else setError(e instanceof Error ? e.message : String(e));
       });
     return () => {
       cancelled = true;
@@ -241,6 +246,18 @@ export function LoginsSection() {
   const bitwarden = data?.bitwarden;
   const logins = data?.logins;
   const submitSites = data?.submitSites ?? [];
+  if (outdated)
+    return (
+      <View className="gap-2 rounded-2xl border border-border bg-card p-4">
+        <Text className="text-base font-semibold text-foreground">Update your server</Text>
+        <Text className="text-sm leading-5 text-muted-foreground">
+          Website logins and Bitwarden need a newer OpenKitty server than the one this app is
+          connected to. Update it (docker compose pull, then docker compose up -d) and open this
+          screen again.
+        </Text>
+      </View>
+    );
+  const fromBitwarden = logins?.filter((login) => login.source === "bitwarden").length ?? 0;
   return (
     <VStack className="gap-4">
       <Text className="text-sm leading-5 text-muted-foreground">
@@ -253,14 +270,6 @@ export function LoginsSection() {
         </Text>
       )}
       <LoginRequestsList onAlwaysChanged={() => void refresh()} />
-      {bitwarden?.status === "ok" && (
-        <Text className="text-sm text-muted-foreground">Bitwarden connected.</Text>
-      )}
-      {bitwarden?.status === "unavailable" && (
-        <Text accessibilityRole="alert" className="text-sm text-destructive">
-          {bitwarden.error}
-        </Text>
-      )}
       {!data ? (
         !error && <Spinner className="py-3 text-muted-foreground" />
       ) : !logins?.length ? (
@@ -416,6 +425,29 @@ export function LoginsSection() {
           <ButtonText>Add login</ButtonText>
         </Button>
       )}
+      {!!bitwarden && (
+        <View className="gap-1.5 rounded-2xl border border-border bg-card p-4">
+          <Text className="text-base font-semibold text-foreground">Bitwarden</Text>
+          {bitwarden.status === "ok" ? (
+            <Text className="text-sm leading-5 text-muted-foreground">
+              Connected. {fromBitwarden} {fromBitwarden === 1 ? "login" : "logins"} from your vault
+              {fromBitwarden ? " are listed above with a Bitwarden tag" : ""}. Edit them in
+              Bitwarden.
+            </Text>
+          ) : bitwarden.status === "unavailable" ? (
+            <Text accessibilityRole="alert" className="text-sm leading-5 text-destructive">
+              {bitwarden.error}
+            </Text>
+          ) : (
+            <Text className="text-sm leading-5 text-muted-foreground">
+              Not set up. To let the agent use your Bitwarden logins, add BW_CLIENTID,
+              BW_CLIENTSECRET and BW_PASSWORD to the server's .env and restart it. It uses Bitwarden
+              cloud unless you also set BW_SERVER_URL for your own server. Steps: self-hosting
+              guide, "Website logins and Bitwarden".
+            </Text>
+          )}
+        </View>
+      )}
       <View className="gap-4 rounded-2xl border border-border bg-card p-4">
         <Text className="text-base font-semibold text-foreground">Approvals</Text>
         <ApprovalRow
@@ -490,6 +522,11 @@ export function LoginRequestsList({
         loaded = true;
         setRequests(taskId ? result.requests.filter((r) => r.taskId === taskId) : result.requests);
       } catch (e) {
+        // An older server has no approvals to show; stop asking it.
+        if (e instanceof ApiError && e.status === 404) {
+          clearInterval(timer);
+          return;
+        }
         // After the first load a failed poll keeps the last list; the next one is 5 s away.
         if (!cancelled && !loaded) setError(e instanceof Error ? e.message : String(e));
       }

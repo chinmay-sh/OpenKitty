@@ -34,8 +34,9 @@ Status as of 2026-12-06. Everything below "Done" is committed on branch `app-rem
    invisible on dark cards. End-to-end check on a fresh Docker stack: add a website login, ask the
    agent to sign in, approve in chat, agent retries through the browser worker; delegated task ran
    and reported back. Release APK built and opened on the emulator.
-9. **Bitwarden (2026-12-06).** Opt-in `bitwarden` compose profile for Bitwarden cloud (US/EU) and
-   self-hosted servers over HTTPS; off by default. Host `bw serve` without Docker still works.
+9. **Bitwarden (2026-12-06).** Set `BW_CLIENTID`, `BW_CLIENTSECRET` and `BW_PASSWORD` in `.env` and
+   the server runs the Bitwarden CLI itself: Bitwarden cloud by default, `BW_SERVER_URL` for the EU
+   cloud or a self-hosted server (HTTPS). Off unless set. The Vault screen shows its status.
 10. **Agent-generated UI (2026-12-06).** The app sends a catalog of eight themed components
     (InfoCard, StatGrid, ItemList, DataTable, Checklist, KeyValue, ProgressBars, Timeline) with
     CopilotKit's generative UI; the server lets `render_ui` through and tells the agent when to
@@ -73,9 +74,8 @@ Status as of 2026-12-06. Everything below "Done" is committed on branch `app-rem
 - **Browser form limits left:** "submit" is still detected by button name and form role, so a
   script-only "Continue" outside a form won't ask; frames on private or blank addresses are
   skipped; typed data is still lost after 2 idle hours.
-- **Bitwarden with a real vault.** The opt-in `bitwarden` compose profile (cloud US/EU or
-  self-hosted over HTTPS) is built and reaches both Bitwarden clouds, but hasn't signed in with a
-  real account yet: needs your API key and master password in `.env`.
+- **Bitwarden with a real vault.** Built and reaches the Bitwarden cloud, but hasn't signed in
+  with a real account yet: needs your API key and master password in `.env`.
 - **TinyFish `fetch_web`** hasn't been tried against the live TinyFish API.
 - **Generative UI follow-ups:** components can't nest (the app is on zod 4; CopilotKit's
   `child()` needs zod 3) and have no buttons that talk back to the agent yet. Not yet seen on a

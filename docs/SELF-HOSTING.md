@@ -166,21 +166,16 @@ Changing it replaces the computer on its next start; `/workspace` is kept. Detai
 
 The agent can sign in to websites with logins you save in the app under **You → Secret vault → Website logins**. It never sees the password: the server types it, only on that login's own site, and each sign-in (and each submit-like click) waits for your approval in chat unless you allow it always.
 
-Optionally it can also use your **Bitwarden** logins, from Bitwarden cloud (US or EU) or a self-hosted Bitwarden / Vaultwarden server. This is off by default. With Docker compose, the opt-in `bitwarden` service runs the Bitwarden CLI on a private network only the server can reach:
+Optionally it can also use your **Bitwarden** logins. It uses Bitwarden cloud by default; set `BW_SERVER_URL` only for the EU cloud or a self-hosted Bitwarden / Vaultwarden server. Add to `.env` and restart the server:
 
 ```dotenv
-BITWARDEN_SERVE_URL=http://bitwarden:8087
 BW_CLIENTID=user.xxxxxxxx        # web vault: Account settings > Security > Keys > View API key
 BW_CLIENTSECRET=...
-BW_PASSWORD=...                  # master password, used to unlock the vault in the container
-BW_SERVER_URL=                   # empty = US cloud; https://vault.bitwarden.eu; or your own https server
+BW_PASSWORD=...                  # master password, used to unlock the vault on the server
+BW_SERVER_URL=                   # empty = Bitwarden cloud; https://vault.bitwarden.eu; or your own https server
 ```
 
-```sh
-docker compose --profile bitwarden up -d
-```
-
-It pulls changes from Bitwarden every 5 minutes. Your master password sits in `.env`, so keep that file private, and use this on a single-user server only. Without Docker, run `bw serve` yourself on the same machine and set `BITWARDEN_SERVE_URL=http://127.0.0.1:8087`.
+The server runs the official Bitwarden CLI itself (it is in the Docker image; outside Docker install it with `npm install -g @bitwarden/cli`), serves the unlocked vault on localhost only, and pulls changes every 5 minutes. **You → Secret vault** shows whether Bitwarden is connected, and the sign-in error if it isn't. Your master password sits in `.env`, so keep that file private, and use this on a single-user server only. To use a `bw serve` you run yourself instead, set `BITWARDEN_SERVE_URL`.
 
 ## Custom tools (MCP)
 

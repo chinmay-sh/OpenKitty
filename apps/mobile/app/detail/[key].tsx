@@ -1,8 +1,8 @@
 import { Stack, useLocalSearchParams } from "expo-router";
+import { Undo2 } from "lucide-react-native";
 import { Details } from "@/src/details";
 import { takeDetail } from "@/src/state/workspace-provider";
-import { Undo2 } from "lucide-react-native";
-import { Empty, SheetsAsScreen } from "@/src/ui";
+import { Empty } from "@/src/ui";
 
 /** Whatever `open()` was given (a task, a mail, a file, a review…), as a full screen. */
 export default function DetailScreen() {
@@ -20,9 +20,5 @@ export default function DetailScreen() {
         />
       </>
     );
-  return (
-    <SheetsAsScreen>
-      <Details detail={detail} />
-    </SheetsAsScreen>
-  );
+  return <Details detail={detail} />;
 }

@@ -68,7 +68,7 @@ export function Details({ detail }: { detail: Detail }) {
   if (detail.type === "review") return <ReviewDetail initial={detail.action} />;
   if (detail.type === "browser") return <BrowserDetail initial={detail.browser} />;
   return (
-    <Sheet title="Your workspace" subtitle="A little room for everything." onClose={close}>
+    <Sheet title="Your workspace" subtitle="A little room for everything.">
       {[
         { section: "mail" as const, title: "Mail", icon: MailIcon },
         { section: "calendar" as const, title: "Calendar", icon: CalendarDays },
@@ -91,7 +91,7 @@ export function Details({ detail }: { detail: Detail }) {
   );
 }
 function MailDetail({ mail: m }: { mail: Mail }) {
-  const { workspace: w, api, refresh, open, close } = useWorkspace();
+  const { workspace: w, api, refresh, open } = useWorkspace();
   const palette = usePalette();
   const [error, setError] = useState("");
   const [importing, setImporting] = useState("");
@@ -131,7 +131,7 @@ function MailDetail({ mail: m }: { mail: Mail }) {
     };
   }, [api, m.threadId, retry]);
   return (
-    <Sheet title={m.subject} onClose={close}>
+    <Sheet title={m.subject}>
       <View className="gap-4">
         <UIText className="text-xl font-semibold leading-7 text-foreground">{m.subject}</UIText>
         <UIText className="-mt-2 text-xs text-muted-foreground">
@@ -293,7 +293,7 @@ function EmailEditor({ draft }: { draft?: Partial<EmailDraft> & { id?: string } 
     }
   }
   return (
-    <Sheet title={draft?.threadId ? "Reply" : "New message"} onClose={close}>
+    <Sheet title={draft?.threadId ? "Reply" : "New message"}>
       <View className="gap-4">
         <UIText className="text-xs text-muted-foreground">
           From {w.profile.email} · saved privately in OpenKitty
@@ -417,7 +417,7 @@ function EventEditor({
   neighbors?: CalendarEvent[];
 }) {
   const seed = e || draft;
-  const { workspace: w, api, open, close, refresh } = useWorkspace();
+  const { workspace: w, api, open, refresh } = useWorkspace();
   const palette = usePalette();
   const initialStart = new Date();
   initialStart.setMinutes(0, 0, 0);
@@ -485,7 +485,7 @@ function EventEditor({
     }
   }
   return (
-    <Sheet title={e ? "Edit event" : "New event"} onClose={close}>
+    <Sheet title={e ? "Edit event" : "New event"}>
       <View className="gap-4">
         <UIText className="text-sm text-muted-foreground">
           {e ? "Edit this event, then review your changes." : "Create an event in your calendar."}
@@ -668,7 +668,7 @@ function ReviewDetail({ initial }: { initial: ActionProposal }) {
   }
   const email = action.kind === "email.send";
   return (
-    <Sheet title={pending ? "One last look" : action.title} onClose={close}>
+    <Sheet title={pending ? "One last look" : action.title}>
       <View className="gap-5">
         <View className="flex-row items-center gap-3">
           <View className="h-11 w-11 items-center justify-center rounded-2xl bg-warm">
@@ -895,7 +895,7 @@ function ActionButton({
   );
 }
 function FileDetail({ file: f }: { file: Artifact }) {
-  const { api, refresh, open, close } = useWorkspace();
+  const { api, refresh, open } = useWorkspace();
   const palette = usePalette();
   const [values, setValues] = useState<Record<string, string | boolean>>(() =>
     Object.fromEntries(
@@ -943,7 +943,7 @@ function FileDetail({ file: f }: { file: Artifact }) {
   }
   const label = (name: string) => name.replace(/_/g, " ").replace(/^./, (x) => x.toUpperCase());
   return (
-    <Sheet title={f.name} onClose={close} wide>
+    <Sheet title={f.name} wide>
       <View className="gap-4">
         <UIText className="text-xs text-muted-foreground">
           {f.pageCount} pages · {Math.max(1, Math.round(f.size / 1024))} KB · {f.source} · added{" "}
@@ -1099,7 +1099,7 @@ function BrowserDetail({ initial }: { initial: BrowserSession }) {
     }
   }
   return (
-    <Sheet title={browserSite(browser.url)} onClose={close} wide>
+    <Sheet title={browserSite(browser.url)} wide>
       <View className="gap-4">
         <View className="flex-row items-center gap-2">
           <View className="h-12 flex-1 flex-row items-center gap-2 rounded-xl border border-border bg-card px-3.5">

@@ -337,7 +337,7 @@ export function LinuxWorkspace({
         )}
       </View>
       <ErrorText error={error || connectionError} />
-      {!snapshot && (error || connectionError) && (
+      {!snapshot && !!(error || connectionError) && (
         <Btn onPress={retryRefresh}>Retry connection</Btn>
       )}
       {snapshot?.enabled && (

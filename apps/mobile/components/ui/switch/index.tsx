@@ -5,6 +5,7 @@ import { createSwitch } from '@gluestack-ui/core/switch/creator';
 import { tva } from '@gluestack-ui/utils/nativewind-utils';
 import { withStyleContext } from '@gluestack-ui/utils/nativewind-utils';
 import type { VariantProps } from '@gluestack-ui/utils/nativewind-utils';
+import { usePalette } from '@/src/theme/palette';
 
 const UISwitch = createSwitch({
   Root: withStyleContext(RNSwitch),
@@ -28,9 +29,13 @@ const Switch = React.forwardRef<
   React.ComponentRef<typeof UISwitch>,
   ISwitchProps
 >(function Switch({ className, size = 'md', ...props }, ref) {
+  const c = usePalette();
   return (
     <UISwitch
       ref={ref}
+      // OpenKitty: the platform's default "off" track disappears on dark cards.
+      trackColor={{ false: c.dark ? '#52525B' : '#D4D4D8', true: c.primary }}
+      thumbColor="#FFFFFF"
       {...props}
       className={switchStyle({ size, class: className })}
     />

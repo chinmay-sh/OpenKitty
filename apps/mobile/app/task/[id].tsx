@@ -18,6 +18,7 @@ import { TaskRow } from "@/components/app/tasks/task-row";
 import { Text } from "@/components/ui/text";
 import { ArtifactCard, EvidenceList, statusLabel } from "@/src/agent-ui";
 import { useAgentWorkspace } from "@/src/agent-workspace";
+import { LoginRequestsList } from "@/src/logins";
 import { relativeDate } from "@/src/relative-date";
 import { usePalette } from "@/src/theme/palette";
 import { CheckRow, resultSummary } from "@/src/ui";
@@ -139,6 +140,7 @@ export default function TaskScreen() {
   return (
     <Page>
       <Stack.Screen options={{ title: task?.title || "Task" }} />
+      <LoginRequestsList taskId={taskId} />
       {!task ? (
         <View className="items-center gap-3 py-16">
           {error ? (

@@ -5,7 +5,11 @@ import { textStyle } from './styles';
 // OpenKitty: accepts the React Native props screens share with native (numberOfLines,
 // accessibilityRole) and maps them to CSS / ARIA instead of leaking them onto the <span>.
 type ITextProps = React.ComponentProps<'span'> &
-  VariantProps<typeof textStyle> & { numberOfLines?: number; accessibilityRole?: string };
+  VariantProps<typeof textStyle> & {
+    numberOfLines?: number;
+    accessibilityRole?: string;
+    selectable?: boolean;
+  };
 
 const Text = React.forwardRef<React.ComponentRef<'span'>, ITextProps>(
   function Text(
@@ -21,6 +25,8 @@ const Text = React.forwardRef<React.ComponentRef<'span'>, ITextProps>(
       highlight,
       numberOfLines,
       accessibilityRole,
+      // Web text is selectable already; the prop is only for native.
+      selectable: _selectable,
       style,
       ...props
     }: { className?: string } & ITextProps,

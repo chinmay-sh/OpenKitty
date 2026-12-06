@@ -9,12 +9,12 @@ import { ArrowDown, RotateCcw, X } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { z } from "zod";
 import { Composer } from "@/components/app/chat/composer";
 import { EmptyChat } from "@/components/app/chat/empty-chat";
 import { TypingDots } from "@/components/app/chat/typing-dots";
 import { Text as UIText } from "@/components/ui/text";
 import { usePalette } from "@/src/theme/palette";
-import { z } from "zod";
 import { ArtifactCard } from "./agent-ui";
 import { useAgentWorkspace } from "./agent-workspace";
 import { AssistantResponse } from "./assistant-response";
@@ -36,6 +36,7 @@ import { confirmedJevSelection, displayJevUserMessage, latestJevPanelId } from "
 import { JevInteractionContext, JevToolCard } from "./jev-tool-card";
 import { recordingToBase64 } from "./lib/recording";
 import { isDeviceRecognitionUnavailable, useLiveDictation } from "./live-dictation";
+import { LoginApprovalCard, waitingRequestId } from "./login-approval-card";
 import { MailToolCard } from "./mail-tool-card";
 import { SearchToolCard } from "./search-tool-card";
 import { loadPreference } from "./session-store";
@@ -81,6 +82,26 @@ export function WorkspaceTools() {
     render: ({ parameters, result, status }) => (
       <BrowserToolCard url={parameters.url} result={result} loading={status !== "complete"} />
     ),
+  });
+  useRenderTool({
+    name: "login_with",
+    parameters: displayParameters,
+    render: ({ parameters, result, status }) => {
+      const requestId = waitingRequestId(result);
+      return requestId ? (
+        <LoginApprovalCard requestId={requestId} />
+      ) : (
+        <BrowserToolCard url={parameters.url} result={result} loading={status !== "complete"} />
+      );
+    },
+  });
+  useRenderTool({
+    name: "browser_act",
+    parameters: displayParameters,
+    render: ({ result }) => {
+      const requestId = waitingRequestId(result);
+      return requestId ? <LoginApprovalCard requestId={requestId} /> : null;
+    },
   });
   useRenderTool({
     name: "use_desktop",

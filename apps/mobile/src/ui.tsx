@@ -1,122 +1,20 @@
 import { Stack } from "expo-router";
-import { ArrowUpRight, Check, ChevronRight, type LucideIcon, X } from "lucide-react-native";
-import { createContext, type ReactNode, useContext } from "react";
-import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import { ArrowUpRight, Check, ChevronRight, type LucideIcon } from "lucide-react-native";
+import type { ReactNode } from "react";
 import {
   ActivityIndicator,
   Image,
-  KeyboardAvoidingView,
-  Modal,
   Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
   TextInput,
   type TextInputProps,
   useWindowDimensions,
   View,
   type ViewStyle,
 } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text as UIText } from "@/components/ui/text";
 import { usePalette } from "./theme/palette";
-export const colors = {
-  canvas: "#FCFCFC",
-  card: "#FFFFFF",
-  text: "#11191C",
-  muted: "#697176",
-  line: "#EEEEF0",
-  blue: "#C8E7FF",
-  blueDark: "#1473C8",
-  sky: "#EDF7FD",
-  green: "#E3F3E8",
-  lavender: "#F0EEFA",
-  orange: "#FDF0DF",
-  danger: "#AA4A45",
-};
-export const s = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center" },
-  between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  text: { color: colors.text, fontSize: 15, lineHeight: 23 },
-  muted: { color: colors.muted, fontSize: 14, lineHeight: 21 },
-  small: { color: colors.muted, fontSize: 11, lineHeight: 17 },
-  label: {
-    color: colors.muted,
-    fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 1.4,
-    textTransform: "uppercase",
-  },
-  title: { color: colors.text, fontSize: 23, fontWeight: "600", letterSpacing: -0.7 },
-  heading: { color: colors.text, fontSize: 16, fontWeight: "600", letterSpacing: -0.25 },
-  card: {
-    backgroundColor: colors.card,
-    borderRadius: 23,
-    borderWidth: 0,
-    borderColor: colors.line,
-    padding: 20,
-  },
-  divider: { height: 1, backgroundColor: colors.line, marginVertical: 18 },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 19,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    color: colors.text,
-    fontSize: 16,
-    backgroundColor: "#FFF",
-    minHeight: 45,
-  },
-  field: { gap: 7, marginBottom: 16 },
-  button: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingHorizontal: 17,
-    minHeight: 42,
-    paddingVertical: 10,
-    borderRadius: 24,
-  },
-  primary: { backgroundColor: colors.blue },
-  secondary: { backgroundColor: "#F1F2F3" },
-  buttonText: { fontSize: 14, fontWeight: "600" },
-  chip: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 20,
-    alignSelf: "flex-start",
-    backgroundColor: colors.canvas,
-  },
-  chipText: { fontSize: 10, fontWeight: "600", color: colors.muted },
-  iconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: colors.sky,
-  },
-  error: { padding: 16, borderRadius: 14, backgroundColor: "#FBEFED", marginVertical: 10, gap: 4 },
-  modalShade: {
-    flex: 1,
-    backgroundColor: "rgba(35,48,44,0.25)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 20,
-  },
-  sheet: {
-    backgroundColor: colors.canvas,
-    borderRadius: 26,
-    width: "100%",
-    maxWidth: 790,
-    maxHeight: "94%",
-    overflow: "hidden",
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-});
 export function Button({
   children,
   onPress,
@@ -257,124 +155,41 @@ export function ErrorNotice({ error }: { error?: string }) {
     </View>
   ) : null;
 }
-/**
- * Inside a screen route, a Sheet draws as that screen (header title, back button, scrolling body)
- * instead of a pop-up. Only the outermost Sheet does; one nested inside it is a pop-up again.
- */
-const SheetAsScreen = createContext<false | "screen" | "page">(false);
-/**
- * "screen": the title goes in the stack header. "page": a tab, whose header belongs to the tab
- * bar, so the title is a large heading at the top of the page.
- */
-export function SheetsAsScreen({
-  as = "screen",
-  children,
-}: {
-  as?: "screen" | "page";
-  children: ReactNode;
-}) {
-  return <SheetAsScreen.Provider value={as}>{children}</SheetAsScreen.Provider>;
-}
+/** A detail page's body: the title goes in the stack header, the content scrolls above the keyboard. */
 export function Sheet({
   title,
   subtitle,
   children,
-  onClose,
   wide,
 }: {
   title: string;
   subtitle?: string;
   children: ReactNode;
-  onClose: () => void;
   wide?: boolean;
 }) {
-  const asScreen = useContext(SheetAsScreen);
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const compact = width < 600;
-  if (asScreen)
-    return (
-      <SheetAsScreen.Provider value={false}>
-        {asScreen === "screen" && <Stack.Screen options={{ title }} />}
-        <KeyboardAwareScrollView
-          keyboardShouldPersistTaps="handled"
-          bottomOffset={24}
-          contentContainerStyle={{
-            padding: compact ? 20 : 28,
-            paddingBottom: Math.max(insets.bottom, 16) + 24,
-            width: "100%",
-            maxWidth: wide ? 1050 : 760,
-            alignSelf: "center",
-          }}
-        >
-          {asScreen === "page" && (
-            <UIText
-              className="mb-1.5 text-3xl font-bold tracking-tight text-foreground"
-              style={{ marginTop: insets.top + 8 }}
-            >
-              {title}
-            </UIText>
-          )}
-          {!!subtitle && (
-            <UIText className="mb-4 text-sm leading-5 text-muted-foreground">{subtitle}</UIText>
-          )}
-          {children}
-        </KeyboardAwareScrollView>
-      </SheetAsScreen.Provider>
-    );
   return (
-    <Modal transparent animationType={compact ? "slide" : "fade"} visible onRequestClose={onClose}>
-      {/* Padding keeps fields in the sheet above the keyboard (Android is edge-to-edge). */}
-      <KeyboardAvoidingView
-        behavior="padding"
-        style={[s.modalShade, compact && { padding: 0, justifyContent: "flex-end" }]}
+    <>
+      <Stack.Screen options={{ title }} />
+      <KeyboardAwareScrollView
+        keyboardShouldPersistTaps="handled"
+        bottomOffset={24}
+        contentContainerStyle={{
+          padding: compact ? 20 : 28,
+          paddingBottom: Math.max(insets.bottom, 16) + 24,
+          width: "100%",
+          maxWidth: wide ? 1050 : 760,
+          alignSelf: "center",
+        }}
       >
-        <View
-          accessibilityViewIsModal
-          style={[
-            s.sheet,
-            wide && { maxWidth: 1050 },
-            compact && {
-              borderBottomLeftRadius: 0,
-              borderBottomRightRadius: 0,
-              paddingBottom: Math.max(insets.bottom, 12),
-              maxHeight: "94%",
-            },
-          ]}
-        >
-          {compact && (
-            <View
-              style={{
-                alignSelf: "center",
-                width: 34,
-                height: 4,
-                borderRadius: 3,
-                backgroundColor: "#D8DBDE",
-                marginTop: 10,
-              }}
-            />
-          )}
-          <View
-            style={[
-              s.between,
-              { padding: compact ? 20 : 24, borderBottomWidth: 1, borderBottomColor: colors.line },
-            ]}
-          >
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text style={s.title}>{title}</Text>
-              {!!subtitle && <Text style={s.muted}>{subtitle}</Text>}
-            </View>
-            <IconButton icon={X} label="Close details" onPress={onClose} />
-          </View>
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ padding: compact ? 20 : 24 }}
-          >
-            {children}
-          </ScrollView>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+        {!!subtitle && (
+          <UIText className="mb-4 text-sm leading-5 text-muted-foreground">{subtitle}</UIText>
+        )}
+        {children}
+      </KeyboardAwareScrollView>
+    </>
   );
 }
 export function CheckRow({
@@ -473,11 +288,12 @@ export function Mascot({
   size?: number;
   variant?: "sky" | "sand" | "lilac";
 }) {
-  const palette = {
-    sky: "#ECF5FA",
-    sand: "#FAF0DF",
-    lilac: "#F1ECF9",
-  }[variant];
+  const { dark } = usePalette();
+  const palette = (
+    dark
+      ? { sky: "#1B2A36", sand: "#33281A", lilac: "#28223A" }
+      : { sky: "#ECF5FA", sand: "#FAF0DF", lilac: "#F1ECF9" }
+  )[variant];
   return (
     <View accessibilityLabel="OpenKitty mascot" style={{ width: size, height: size }}>
       <View

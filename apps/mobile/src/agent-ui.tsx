@@ -2,11 +2,11 @@ import { ArrowRight, Check, ChevronRight, FileText, Globe2, Mail, User } from "l
 import { useRef, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, Text, View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { TaskRow } from "@/components/app/tasks/task-row";
 import { ButtonSpinner, ButtonText, Button as UIButton } from "@/components/ui/button";
 import { Input, InputField } from "@/components/ui/input";
 import { Text as UIText } from "@/components/ui/text";
 import { Textarea, TextareaInput } from "@/components/ui/textarea";
-import { TaskRow } from "@/components/app/tasks/task-row";
 import { usePalette } from "@/src/theme/palette";
 import type {
   AgentArtifact,
@@ -465,7 +465,7 @@ const delegateKinds = [
   { id: "agent", label: "General" },
 ] as const;
 export function DelegateSheet({ goalId, milestoneId }: { goalId?: string; milestoneId?: string }) {
-  const { workspace, close, open } = useWorkspace();
+  const { workspace, open } = useWorkspace();
   const { data, delegate } = useAgentWorkspace();
   const palette = usePalette();
   const goal = data?.goals.find((item) => item.id === goalId);
@@ -519,7 +519,7 @@ export function DelegateSheet({ goalId, milestoneId }: { goalId?: string; milest
     (kind === "document" && !messageId) ||
     (kind === "finance" && !csv.trim());
   return (
-    <Sheet title="Delegate a task" onClose={close}>
+    <Sheet title="Delegate a task">
       <View className="gap-5">
         <UIText className="text-sm leading-5 text-muted-foreground">
           Your agent saves a plan and keeps working on the server, even with the app closed.

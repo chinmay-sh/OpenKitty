@@ -1,7 +1,7 @@
 # Issues
 
-Status as of 2026-12-06. Everything below "Done" is committed on branch `app-remake`
-(not pushed, not deployed). "Pending" is what's left.
+Status as of 2026-12-06. v0.2.0 is merged to `main`, pushed and tagged; later fixes are on
+`app-remake`. "Pending" is what's left.
 
 ## Done
 
@@ -52,38 +52,45 @@ Status as of 2026-12-06. Everything below "Done" is committed on branch `app-rem
     reminders and routines from chat; the delegate form has When / Repeat; the Tasks tab has an
     "Upcoming" section. Each run notifies and the task goes back to "scheduled". Calendar items
     were dropped by decision; Google Calendar stays reachable through the agent's tools.
+14. **Android and web visual pass (2026-12-06).** Every main screen checked on the Android emulator
+    in dark and light, and on the web at 320 / 390 / 500 / 1280 px in both themes (Polypane +
+    Playwright). Fixed: the chat box hiding behind the keyboard on Android; browser previews, the
+    takeover console and PDFs failing when the server's `PUBLIC_API_URL` isn't the address the
+    device uses (e.g. `localhost` on an emulator); the delegate form's text boxes overlapping
+    the next field; cramped goal milestones; empty gaps under tool calls in chat; a full-width
+    chat on desktop (now a centred column); no back button on web pages opened by URL; button
+    text contrast (deeper blue in light, dark text on blue in dark); headings, names and keyboard
+    access flagged by the accessibility check; wording ("1 page", "every day", the saved-result
+    card, the compose "From" line).
 
 ## Pending
 
-### Check / ship
-- **Deploy.** None of this is on https://openkitty.lairfrost.dev yet: build the web app
-  (`pnpm build:web`, Expo Router `web.output: "single"`) and redeploy the server image. Push the
-  `app-remake` branch / merge when happy.
-- **Web check.** The remade app was only spot-checked on web early on (sign-in, tabs, a review
-  screen). Do a full pass on web at phone and desktop widths, light and dark.
-- **Visual pass on Android in both themes** for screens type-checked but not yet looked at:
-  chat tool cards (browser, desktop, choices, artifacts, finance), voice mode, Computer terminal
-  and files, delegate form, review / compose / event / PDF / browser-takeover screens, Reviews &
-  receipts, goal and tracking detail. Dark mode was seen on You and Chat and looks right.
-- **"Latest messages" pill:** fix is in (ignores its own scroll animation, rechecks when scrolling
-  settles) but not yet confirmed on a device by tapping it.
-- **New sign-in screen with the keyboard open** not yet tried on a device (needs signing out).
-- **Real phone test** (not just the emulator), including larger system font sizes.
+### Needs you
+- **Check the v0.2.0 release run** in GitHub Actions (the release workflow hasn't been seen running
+  on Linux yet) and **deploy** to https://openkitty.lairfrost.dev: the repo is private, so log the
+  server in to ghcr.io once (`docker login ghcr.io`) or build the image there.
+- **Bitwarden with a real vault:** add your API key and master password to `.env` and restart.
+- **TinyFish `fetch_web`:** needs `TINYFISH_API_KEY` to try it against the live service.
+- **Real phone test**, including larger system font sizes and signing in with the keyboard open.
+- **Android release key** before giving the APK to anyone else (builds use the debug key).
+- **CI minutes and storage** while the repo is private: options are keeping the APK build file
+  for 1 day, skipping CI for docs-only pushes, and an `amd64`-only server image.
 
-### Features to build or decide
-- **Browser form limits left:** "submit" is still detected by button name and form role, so a
-  script-only "Continue" outside a form won't ask; frames on private or blank addresses are
-  skipped; typed data is still lost after 2 idle hours.
-- **Bitwarden with a real vault.** Built and reaches the Bitwarden cloud, but hasn't signed in
-  with a real account yet: needs your API key and master password in `.env`.
-- **TinyFish `fetch_web`** hasn't been tried against the live TinyFish API.
-- **Generative UI follow-ups:** components can't nest (the app is on zod 4; CopilotKit's
-  `child()` needs zod 3) and have no buttons that talk back to the agent yet. Not yet seen on a
-  native build against a server with this change.
+### Not checked yet
+- **Voice mode** on a device (the emulator's mic is set to dictation here), the **review** and
+  **event** screens (they need Google connected and an action to review), and the **finance**
+  task flow end to end.
+
+### Known limits
+- **Browser forms:** "submit" is detected by form role and button words, so a script-only button
+  outside a form with a neutral label ("Continue", "Done") won't ask first; frames on private or
+  blank addresses are skipped; typed form data is lost after 2 idle hours.
+- **Cards in chat** can't contain other cards (the app is on zod 4; CopilotKit's `child()` needs
+  zod 3) and have no buttons that talk back to the agent.
+- The **browser takeover console** is a light page in dark mode too.
 
 ### Cleanup / tech debt
-- gluestack components are vendored under `components/ui`; files whose upstream types fail on
-  React 19.2 / TS 6 are marked `// @ts-nocheck`. NativeWind is on `5.0.0-preview.4` (what gluestack
-  tested); migrate when NativeWind v5 is stable (`:root.dark` selectors change there).
-- Android release builds are signed with the debug keystore (fine for the emulator); set up a real
-  release key before giving the APK to anyone.
+- gluestack components are vendored under `components/ui` (excluded from lint); files whose
+  upstream types fail on React 19.2 / TS 6 are marked `// @ts-nocheck`. NativeWind is on
+  `5.0.0-preview.4` (what gluestack tested); migrate when NativeWind v5 is stable (`:root.dark`
+  selectors change there).

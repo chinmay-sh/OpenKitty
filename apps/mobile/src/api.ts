@@ -70,7 +70,15 @@ export class FuseApi {
     return payload;
   }
   url(path: string) {
-    return path.startsWith("http") ? path : `${API_URL}${path}`;
+    if (!path.startsWith("http")) return `${API_URL}${path}`;
+    // Signed links carry the server's PUBLIC_API_URL, which may not be the address this device
+    // uses (an emulator, or a phone on Wi-Fi when it says localhost). The signature covers only
+    // the path, so send the server's own links to the address the app already talks to.
+    try {
+      const link = new URL(path);
+      if (link.pathname.startsWith("/api/")) return `${API_URL}${link.pathname}${link.search}`;
+    } catch {}
+    return path;
   }
 }
 

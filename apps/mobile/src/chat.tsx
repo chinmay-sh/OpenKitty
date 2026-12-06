@@ -11,7 +11,7 @@ import {
 import { File as FsFile } from "expo-file-system";
 import { ArrowDown, RotateCcw, X } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Platform, Pressable, ScrollView, StatusBar, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { z } from "zod";
 import { Composer } from "@/components/app/chat/composer";
@@ -200,7 +200,7 @@ function ServerToolCard({
         <ErrorNotice error={parsed.data.error} />
       ) : (
         <UIText className="text-sm text-muted-foreground">
-          {loading ? "Waiting for the server." : "Open the workspace to see the saved result."}
+          {loading ? "Waiting for the server." : "Saved. Open it to see the details."}
         </UIText>
       )}
       <Button
@@ -242,6 +242,10 @@ export function ChatScreen({
   // Whether the mic button opens the live voice conversation or types what you say.
   const [voiceInput, setVoiceInput] = useState<"conversation" | "dictation">("conversation");
   const list = useRef<ScrollView>(null);
+  // How far the chat starts below the top of the window (status bar, header): the keyboard
+  // avoider measures from its parent, so without this it lifts the composer too little.
+  const frame = useRef<View>(null);
+  const [keyboardOffset, setKeyboardOffset] = useState(0);
   const followLatest = useRef(true);
   const [awayFromLatest, setAwayFromLatest] = useState(false);
   // Last known scroll position and sizes, so a resize with no scroll event (a reply finishing,
@@ -481,339 +485,360 @@ export function ChatScreen({
   return (
     // Android draws edge to edge, so the window no longer resizes for the keyboard; this pads the
     // chat by the keyboard's height instead, keeping the composer just above it.
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-      <View style={{ flex: 1 }}>
-        <ScrollView
-          ref={list}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ gap: 18, paddingTop: 12, paddingBottom: 20, flexGrow: 1 }}
-          onScroll={({ nativeEvent }) => trackScroll(nativeEvent)}
-          // A scroll that settles (a fling or the jump to the latest) reports its final position here,
-          // even when the throttled onScroll dropped the last frame.
-          onMomentumScrollEnd={({ nativeEvent }) => trackScroll(nativeEvent, true)}
-          onScrollEndDrag={({ nativeEvent }) => trackScroll(nativeEvent, true)}
-          scrollEventThrottle={32}
-          onLayout={({ nativeEvent }) => {
-            scrollMetrics.current.viewport = nativeEvent.layout.height;
-            clearAwayIfAtEnd();
-          }}
-          onContentSizeChange={(_width, height) => {
-            scrollMetrics.current.content = height;
-            clearAwayIfAtEnd();
-            if (active && visible.length > 0 && followLatest.current)
-              list.current?.scrollToEnd({ animated: false });
-          }}
-          keyboardShouldPersistTaps="handled"
-        >
-          {!!historyError && (
-            <Notice
-              message={historyError}
-              action="Retry loading conversation"
-              onAction={retryHistory}
-            />
-          )}
-          {!visible.length ? (
-            <EmptyChat
-              name={agentWorkspace?.identity.name || "OpenKitty"}
-              avatar={agentWorkspace?.identity.avatar}
-              suggestions={[
-                {
-                  text: "Find cool things on Hacker News",
-                  onPress: () => enqueue("Check out Hacker News for cool stuff"),
-                },
-                {
-                  text: "Summarize copilotkit.ai",
-                  onPress: () => enqueue("Summarize copilotkit.ai"),
-                },
-                { text: "Keep an eye on a website", onPress: () => navigate("goals") },
-              ]}
-            />
-          ) : (
-            visible.map((message) => {
-              // A surface the agent drew with render_ui; it renders nothing unless aimed at chat.
-              if (isGenerativeUIActivity(message))
+    <View
+      ref={frame}
+      style={{ flex: 1 }}
+      onLayout={() =>
+        frame.current?.measureInWindow((_x, y) =>
+          // Drawn edge to edge, Android measures from below the status bar; the keyboard from the top.
+          setKeyboardOffset(y + (Platform.OS === "android" ? (StatusBar.currentHeight ?? 0) : 0)),
+        )
+      }
+    >
+      <KeyboardAvoidingView
+        behavior="padding"
+        keyboardVerticalOffset={keyboardOffset}
+        style={{ flex: 1 }}
+      >
+        {/* A readable column on wide screens; phones use the full width. */}
+        <View style={{ flex: 1, width: "100%", maxWidth: 820, alignSelf: "center" }}>
+          <ScrollView
+            ref={list}
+            focusable
+            accessibilityLabel="Conversation"
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ gap: 18, paddingTop: 12, paddingBottom: 20, flexGrow: 1 }}
+            onScroll={({ nativeEvent }) => trackScroll(nativeEvent)}
+            // A scroll that settles (a fling or the jump to the latest) reports its final position here,
+            // even when the throttled onScroll dropped the last frame.
+            onMomentumScrollEnd={({ nativeEvent }) => trackScroll(nativeEvent, true)}
+            onScrollEndDrag={({ nativeEvent }) => trackScroll(nativeEvent, true)}
+            scrollEventThrottle={32}
+            onLayout={({ nativeEvent }) => {
+              scrollMetrics.current.viewport = nativeEvent.layout.height;
+              clearAwayIfAtEnd();
+            }}
+            onContentSizeChange={(_width, height) => {
+              scrollMetrics.current.content = height;
+              clearAwayIfAtEnd();
+              if (active && visible.length > 0 && followLatest.current)
+                list.current?.scrollToEnd({ animated: false });
+            }}
+            keyboardShouldPersistTaps="handled"
+          >
+            {!!historyError && (
+              <Notice
+                message={historyError}
+                action="Retry loading conversation"
+                onAction={retryHistory}
+              />
+            )}
+            {!visible.length ? (
+              <EmptyChat
+                name={agentWorkspace?.identity.name || "OpenKitty"}
+                avatar={agentWorkspace?.identity.avatar}
+                suggestions={[
+                  {
+                    text: "Find cool things on Hacker News",
+                    onPress: () => enqueue("Check out Hacker News for cool stuff"),
+                  },
+                  {
+                    text: "Summarize copilotkit.ai",
+                    onPress: () => enqueue("Summarize copilotkit.ai"),
+                  },
+                  { text: "Keep an eye on a website", onPress: () => navigate("goals") },
+                ]}
+              />
+            ) : (
+              visible.map((message) => {
+                // A surface the agent drew with render_ui; it renders nothing unless aimed at chat.
+                if (isGenerativeUIActivity(message))
+                  return (
+                    <View key={message.id} className="self-stretch">
+                      <GenerativeUIActivity message={message} agent={agent} />
+                    </View>
+                  );
+                const user = message.role === "user";
+                const text =
+                  typeof message.content === "string"
+                    ? user
+                      ? displayJevUserMessage(
+                          message.content,
+                          messages.slice(0, messages.indexOf(message)),
+                        )
+                      : message.content
+                    : "";
+                const toolCalls = "toolCalls" in message ? message.toolCalls || [] : [];
                 return (
-                  <View key={message.id} className="self-stretch">
-                    <GenerativeUIActivity message={message} agent={agent} />
-                  </View>
-                );
-              const user = message.role === "user";
-              const text =
-                typeof message.content === "string"
-                  ? user
-                    ? displayJevUserMessage(
-                        message.content,
-                        messages.slice(0, messages.indexOf(message)),
-                      )
-                    : message.content
-                  : "";
-              const toolCalls = "toolCalls" in message ? message.toolCalls || [] : [];
-              return (
-                <View
-                  key={message.id}
-                  // Your messages sit in a bubble on the right; the agent's replies use the full
-                  // width with no bubble, so lists, code and cards get room to breathe.
-                  className={user ? "max-w-[85%] self-end" : "self-stretch"}
-                  style={{ gap: 10 }}
-                >
-                  {!!text &&
-                    (user ? (
-                      <View className="rounded-3xl rounded-br-md bg-accent px-4 py-3">
-                        <UIText selectable className="text-base leading-6 text-foreground">
-                          {text}
-                        </UIText>
-                      </View>
-                    ) : (
-                      <View className="px-1">
-                        <AssistantResponse content={text} />
-                      </View>
-                    ))}
-                  <JevInteractionContext.Provider
-                    value={{
-                      threadId,
-                      busy:
-                        busy ||
-                        agent.isRunning ||
-                        !loaded ||
-                        !isReady ||
-                        !!outbox.pending.length ||
-                        outbox.paused ||
-                        !!saveError,
-                      latestPanelId,
-                      latestUserText,
-                      send: sendChoice,
-                      retry: (text) => sendChoice(text, true),
-                      canRetry:
-                        loaded &&
-                        isReady &&
-                        !busy &&
-                        !agent.isRunning &&
-                        !outbox.running &&
-                        !outbox.pending.length &&
-                        !saveError,
-                      confirmedSelection: (panelId) => confirmedJevSelection(messages, panelId),
-                    }}
+                  <View
+                    key={message.id}
+                    // Your messages sit in a bubble on the right; the agent's replies use the full
+                    // width with no bubble, so lists, code and cards get room to breathe.
+                    className={user ? "max-w-[85%] self-end" : "self-stretch"}
+                    style={{ gap: 10 }}
                   >
-                    <BrowserRunContext
+                    {!!text &&
+                      (user ? (
+                        <View className="rounded-3xl rounded-br-md bg-accent px-4 py-3">
+                          <UIText selectable className="text-base leading-6 text-foreground">
+                            {text}
+                          </UIText>
+                        </View>
+                      ) : (
+                        <View className="px-1">
+                          <AssistantResponse content={text} />
+                        </View>
+                      ))}
+                    <JevInteractionContext.Provider
                       value={{
-                        running: busy || agent.isRunning,
-                        active:
-                          (busy || agent.isRunning) && messages.indexOf(message) > latestUserIndex,
+                        threadId,
+                        busy:
+                          busy ||
+                          agent.isRunning ||
+                          !loaded ||
+                          !isReady ||
+                          !!outbox.pending.length ||
+                          outbox.paused ||
+                          !!saveError,
+                        latestPanelId,
+                        latestUserText,
+                        send: sendChoice,
+                        retry: (text) => sendChoice(text, true),
+                        canRetry:
+                          loaded &&
+                          isReady &&
+                          !busy &&
+                          !agent.isRunning &&
+                          !outbox.running &&
+                          !outbox.pending.length &&
+                          !saveError,
+                        confirmedSelection: (panelId) => confirmedJevSelection(messages, panelId),
                       }}
                     >
-                      {toolCalls.map((toolCall) => {
-                        const toolMessage = messages.find(
-                          (candidate): candidate is ToolMessage =>
-                            candidate.role === "tool" && candidate.toolCallId === toolCall.id,
-                        );
-                        return (
-                          <View key={toolCall.id}>{renderToolCall({ toolCall, toolMessage })}</View>
-                        );
-                      })}
-                    </BrowserRunContext>
-                  </JevInteractionContext.Provider>
-                </View>
-              );
-            })
+                      <BrowserRunContext
+                        value={{
+                          running: busy || agent.isRunning,
+                          active:
+                            (busy || agent.isRunning) &&
+                            messages.indexOf(message) > latestUserIndex,
+                        }}
+                      >
+                        {toolCalls.map((toolCall) => {
+                          const toolMessage = messages.find(
+                            (candidate): candidate is ToolMessage =>
+                              candidate.role === "tool" && candidate.toolCallId === toolCall.id,
+                          );
+                          // Tools without a card draw nothing; skip the wrapper so its gap doesn't add up.
+                          const card = renderToolCall({ toolCall, toolMessage });
+                          return card ? <View key={toolCall.id}>{card}</View> : null;
+                        })}
+                      </BrowserRunContext>
+                    </JevInteractionContext.Provider>
+                  </View>
+                );
+              })
+            )}
+            {!!latestDesktop && (
+              <DesktopToolCard
+                live
+                toolCallId={latestDesktop}
+                result={
+                  messages.find(
+                    (message) => message.role === "tool" && message.toolCallId === latestDesktop,
+                  )?.content
+                }
+                loading={replying}
+              />
+            )}
+            {!richThreads && (
+              <>
+                {(w.files.some((file) => file.parentId) ||
+                  w.browsers.some((browser) => browser.status === "active") ||
+                  !!agentWorkspace?.artifacts.length) && (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setShowResults(!showResults)}
+                    className="self-start rounded-full bg-muted px-4 py-2 active:opacity-70"
+                  >
+                    <UIText className="text-sm font-medium text-foreground">
+                      {showResults ? "Hide recent results" : "Recent results"}
+                    </UIText>
+                  </Pressable>
+                )}
+                {showResults && (
+                  <>
+                    {w.files
+                      .filter((file) => file.parentId)
+                      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+                      .slice(0, 1)
+                      .map((file) => (
+                        <FileThreadCard key={file.id} file={file} />
+                      ))}
+                    {w.browsers
+                      .filter((browser) => browser.status === "active")
+                      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+                      .slice(0, 1)
+                      .map((browser) => (
+                        <BrowserThreadCard key={browser.id} browser={browser} />
+                      ))}
+                    {[...(agentWorkspace?.artifacts || [])]
+                      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+                      .filter(
+                        (artifact, index, items) =>
+                          items.findIndex((item) => item.kind === artifact.kind) === index,
+                      )
+                      .slice(0, 2)
+                      .reverse()
+                      .map((artifact) => (
+                        <ArtifactCard key={artifact.id} artifact={artifact} />
+                      ))}
+                  </>
+                )}
+              </>
+            )}
+            {(!richThreads || selection.id === mainId) && <BackgroundUpdates />}
+            {(busy || agent.isRunning) && <TypingDots />}
+            {!!error && (
+              <Notice
+                message={error}
+                action="Retry response"
+                actionDisabled={busy || agent.isRunning || !loaded || syncing || !isReady}
+                onAction={retryResponse}
+              />
+            )}
+          </ScrollView>
+          {awayFromLatest && (
+            // Floats over the list so showing or hiding it never resizes the scroll area.
+            <View
+              pointerEvents="box-none"
+              style={{ position: "absolute", left: 0, right: 0, bottom: 10, alignItems: "center" }}
+            >
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  followLatest.current = true;
+                  setAwayFromLatest(false);
+                  jumpingToLatest.current = Date.now();
+                  list.current?.scrollToEnd({ animated: true });
+                }}
+                className="flex-row items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2 active:opacity-80"
+                style={{ elevation: 3, shadowColor: "#000", shadowOpacity: 0.08, shadowRadius: 10 }}
+              >
+                <ArrowDown size={15} color={palette.foreground} />
+                <UIText className="text-sm font-medium text-foreground">Latest messages</UIText>
+              </Pressable>
+            </View>
           )}
-          {!!latestDesktop && (
-            <DesktopToolCard
-              live
-              toolCallId={latestDesktop}
-              result={
-                messages.find(
-                  (message) => message.role === "tool" && message.toolCallId === latestDesktop,
-                )?.content
-              }
-              loading={replying}
+        </View>
+        <View className="gap-2 pb-2" style={{ width: "100%", maxWidth: 820, alignSelf: "center" }}>
+          {!!saveError && (
+            <Notice
+              message={saveError}
+              action="Retry saving conversation"
+              actionDisabled={busy}
+              onAction={retrySave}
             />
           )}
-          {!richThreads && (
-            <>
-              {(w.files.some((file) => file.parentId) ||
-                w.browsers.some((browser) => browser.status === "active") ||
-                !!agentWorkspace?.artifacts.length) && (
+          {!!outbox.pending.length && (
+            <View className="gap-1.5 rounded-2xl bg-muted px-3 py-2.5">
+              <UIText className="text-xs font-medium text-muted-foreground">
+                {outbox.paused ? "Messages on hold" : "Up next"} · Keep the app open until sent
+              </UIText>
+              {outbox.pending.map((message) => (
+                <View key={message.id} className="flex-row items-center gap-2">
+                  <UIText numberOfLines={2} className="flex-1 text-sm text-foreground">
+                    {displayJevUserMessage(message.text, messages)}
+                  </UIText>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove queued message: ${displayJevUserMessage(message.text, messages)}`}
+                    hitSlop={10}
+                    onPress={() => removeQueued(message.id)}
+                    className="p-2"
+                  >
+                    <X size={16} color={palette.mutedForeground} />
+                  </Pressable>
+                </View>
+              ))}
+              {outbox.paused && (
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => setShowResults(!showResults)}
-                  className="self-start rounded-full bg-muted px-4 py-2 active:opacity-70"
+                  disabled={busy || !!saveError}
+                  onPress={resumeQueued}
+                  className="self-start rounded-full bg-primary px-4 py-2 active:opacity-80"
                 >
-                  <UIText className="text-sm font-medium text-foreground">
-                    {showResults ? "Hide recent results" : "Recent results"}
+                  <UIText className="text-sm font-semibold text-primary-foreground">
+                    Send queued messages
                   </UIText>
                 </Pressable>
               )}
-              {showResults && (
-                <>
-                  {w.files
-                    .filter((file) => file.parentId)
-                    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-                    .slice(0, 1)
-                    .map((file) => (
-                      <FileThreadCard key={file.id} file={file} />
-                    ))}
-                  {w.browsers
-                    .filter((browser) => browser.status === "active")
-                    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-                    .slice(0, 1)
-                    .map((browser) => (
-                      <BrowserThreadCard key={browser.id} browser={browser} />
-                    ))}
-                  {[...(agentWorkspace?.artifacts || [])]
-                    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-                    .filter(
-                      (artifact, index, items) =>
-                        items.findIndex((item) => item.kind === artifact.kind) === index,
-                    )
-                    .slice(0, 2)
-                    .reverse()
-                    .map((artifact) => (
-                      <ArtifactCard key={artifact.id} artifact={artifact} />
-                    ))}
-                </>
-              )}
-            </>
+            </View>
           )}
-          {(!richThreads || selection.id === mainId) && <BackgroundUpdates />}
-          {(busy || agent.isRunning) && <TypingDots />}
-          {!!error && (
-            <Notice
-              message={error}
-              action="Retry response"
-              actionDisabled={busy || agent.isRunning || !loaded || syncing || !isReady}
-              onAction={retryResponse}
-            />
-          )}
-        </ScrollView>
-        {awayFromLatest && (
-          // Floats over the list so showing or hiding it never resizes the scroll area.
-          <View
-            pointerEvents="box-none"
-            style={{ position: "absolute", left: 0, right: 0, bottom: 10, alignItems: "center" }}
-          >
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                followLatest.current = true;
-                setAwayFromLatest(false);
-                jumpingToLatest.current = Date.now();
-                list.current?.scrollToEnd({ animated: true });
-              }}
-              className="flex-row items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2 active:opacity-80"
-              style={{ elevation: 3, shadowColor: "#000", shadowOpacity: 0.08, shadowRadius: 10 }}
-            >
-              <ArrowDown size={15} color={palette.foreground} />
-              <UIText className="text-sm font-medium text-foreground">Latest messages</UIText>
-            </Pressable>
-          </View>
-        )}
-      </View>
-      <View className="gap-2 pb-2">
-        {!!saveError && (
-          <Notice
-            message={saveError}
-            action="Retry saving conversation"
-            actionDisabled={busy}
-            onAction={retrySave}
-          />
-        )}
-        {!!outbox.pending.length && (
-          <View className="gap-1.5 rounded-2xl bg-muted px-3 py-2.5">
-            <UIText className="text-xs font-medium text-muted-foreground">
-              {outbox.paused ? "Messages on hold" : "Up next"} · Keep the app open until sent
-            </UIText>
-            {outbox.pending.map((message) => (
-              <View key={message.id} className="flex-row items-center gap-2">
-                <UIText numberOfLines={2} className="flex-1 text-sm text-foreground">
-                  {displayJevUserMessage(message.text, messages)}
-                </UIText>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Remove queued message: ${displayJevUserMessage(message.text, messages)}`}
-                  hitSlop={10}
-                  onPress={() => removeQueued(message.id)}
-                  className="p-2"
-                >
-                  <X size={16} color={palette.mutedForeground} />
-                </Pressable>
-              </View>
-            ))}
-            {outbox.paused && (
+          {picking && (
+            <View className="rounded-2xl border border-border bg-card p-4">
+              <UIText className="mb-2 text-base font-semibold text-foreground">
+                Add a document
+              </UIText>
+              <ScrollView style={{ maxHeight: 230 }} keyboardShouldPersistTaps="handled">
+                {w.files.length ? (
+                  w.files.map((f) => (
+                    <CheckRow
+                      key={f.id}
+                      checked={attachments.includes(f.id)}
+                      label={f.name}
+                      onPress={() =>
+                        setAttachments(
+                          attachments.includes(f.id)
+                            ? attachments.filter((id) => id !== f.id)
+                            : [...attachments, f.id],
+                        )
+                      }
+                    />
+                  ))
+                ) : (
+                  <UIText className="text-sm text-muted-foreground">
+                    Import a PDF in Documents to use it in a conversation.
+                  </UIText>
+                )}
+              </ScrollView>
               <Pressable
                 accessibilityRole="button"
-                disabled={busy || !!saveError}
-                onPress={resumeQueued}
-                className="self-start rounded-full bg-primary px-4 py-2 active:opacity-80"
+                onPress={() => setPicking(false)}
+                className="mt-2 self-end rounded-full bg-muted px-4 py-2"
               >
-                <UIText className="text-sm font-semibold text-primary-foreground">
-                  Send queued messages
-                </UIText>
+                <UIText className="text-sm font-medium text-foreground">Done</UIText>
               </Pressable>
-            )}
-          </View>
+            </View>
+          )}
+          <Composer
+            draft={draft}
+            onChangeDraft={setDraft}
+            placeholder={placeholder}
+            onSend={send}
+            onStop={() => void stop()}
+            replying={replying}
+            canSend={!!draft.trim() && loaded && isReady}
+            showMic={voiceInput === "dictation" || !draft.trim()}
+            micLabel={micLabel}
+            dictating={dictating}
+            transcribing={dictation.transcribing}
+            onMic={() => void pressMic()}
+            picking={picking}
+            onTogglePicker={() => setPicking(!picking)}
+            attachments={attachedFiles}
+            onRemoveAttachment={(id) => setAttachments((ids) => ids.filter((x) => x !== id))}
+          />
+        </View>
+        {voiceOpen && (
+          <VoiceMode
+            onClose={() => setVoiceOpen(false)}
+            onUtterance={sendText}
+            lastReply={lastReply}
+            replying={replying}
+          />
         )}
-        {picking && (
-          <View className="rounded-2xl border border-border bg-card p-4">
-            <UIText className="mb-2 text-base font-semibold text-foreground">Add a document</UIText>
-            <ScrollView style={{ maxHeight: 230 }} keyboardShouldPersistTaps="handled">
-              {w.files.length ? (
-                w.files.map((f) => (
-                  <CheckRow
-                    key={f.id}
-                    checked={attachments.includes(f.id)}
-                    label={f.name}
-                    onPress={() =>
-                      setAttachments(
-                        attachments.includes(f.id)
-                          ? attachments.filter((id) => id !== f.id)
-                          : [...attachments, f.id],
-                      )
-                    }
-                  />
-                ))
-              ) : (
-                <UIText className="text-sm text-muted-foreground">
-                  Import a PDF in Documents to use it in a conversation.
-                </UIText>
-              )}
-            </ScrollView>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setPicking(false)}
-              className="mt-2 self-end rounded-full bg-muted px-4 py-2"
-            >
-              <UIText className="text-sm font-medium text-foreground">Done</UIText>
-            </Pressable>
-          </View>
-        )}
-        <Composer
-          draft={draft}
-          onChangeDraft={setDraft}
-          placeholder={placeholder}
-          onSend={send}
-          onStop={() => void stop()}
-          replying={replying}
-          canSend={!!draft.trim() && loaded && isReady}
-          showMic={voiceInput === "dictation" || !draft.trim()}
-          micLabel={micLabel}
-          dictating={dictating}
-          transcribing={dictation.transcribing}
-          onMic={() => void pressMic()}
-          picking={picking}
-          onTogglePicker={() => setPicking(!picking)}
-          attachments={attachedFiles}
-          onRemoveAttachment={(id) => setAttachments((ids) => ids.filter((x) => x !== id))}
-        />
-      </View>
-      {voiceOpen && (
-        <VoiceMode
-          onClose={() => setVoiceOpen(false)}
-          onUtterance={sendText}
-          lastReply={lastReply}
-          replying={replying}
-        />
-      )}
-    </KeyboardAvoidingView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 

@@ -15,7 +15,7 @@ export function BrowserCard({
   /** Offers a Delete button next to the main action (the caller confirms first). */
   onDelete?: () => void;
 }) {
-  const { open } = useWorkspace();
+  const { api, open } = useWorkspace();
   const c = usePalette();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -45,7 +45,7 @@ export function BrowserCard({
       {browser.previewUrl && browser.status === "active" && !failed ? (
         <Image
           accessibilityLabel={`Browser preview: ${browser.title}`}
-          source={{ uri: browser.previewUrl }}
+          source={{ uri: api.url(browser.previewUrl) }}
           className="w-full rounded-xl bg-muted"
           style={{ aspectRatio: 1.6 }}
           resizeMode="contain"

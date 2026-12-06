@@ -9,6 +9,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Splash } from "@/components/app/splash";
+import { useStackOptions } from "@/components/app/stack-options";
 import { ToastHost } from "@/components/app/toast-host";
 import { GluestackUIProvider } from "@/components/ui/gluestack-ui-provider";
 import { API_URL } from "@/src/api";
@@ -99,18 +100,9 @@ function Gate() {
 }
 
 function Screens({ signedIn }: { signedIn: boolean }) {
-  const c = usePalette();
+  const stackOptions = useStackOptions();
   return (
-    <Stack
-      screenOptions={{
-        headerShadowVisible: false,
-        headerStyle: { backgroundColor: c.background },
-        headerTintColor: c.foreground,
-        headerTitleStyle: { fontWeight: "600" },
-        headerBackButtonDisplayMode: "minimal",
-        contentStyle: { backgroundColor: c.background },
-      }}
-    >
+    <Stack screenOptions={stackOptions}>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="login" options={{ headerShown: false }} />
       </Stack.Protected>

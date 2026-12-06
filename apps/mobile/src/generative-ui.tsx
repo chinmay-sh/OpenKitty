@@ -337,6 +337,9 @@ function DataTable({ title, columns, rows }: DataTableProps) {
     <Card title={title}>
       <ScrollView
         horizontal
+        // Keyboard users can reach and scroll a table that is wider than the card.
+        focusable
+        accessibilityLabel={title ? `${title} table` : "Table"}
         showsHorizontalScrollIndicator={false}
         onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       >

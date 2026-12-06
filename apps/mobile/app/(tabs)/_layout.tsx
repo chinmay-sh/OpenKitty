@@ -23,6 +23,8 @@ export default function TabsLayout() {
         // Leave height and padding to the navigator: it adds the bottom inset for the system bar.
         tabBarStyle: { backgroundColor: c.card, borderTopColor: c.border },
         sceneStyle: { backgroundColor: c.background },
+        // The keyboard covers the tab bar anyway; hiding it lets the chat box sit right on top.
+        tabBarHideOnKeyboard: true,
       }}
     >
       <Tabs.Screen

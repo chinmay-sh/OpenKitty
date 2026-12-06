@@ -45,6 +45,7 @@ import { browserAddress, browserSite } from "./browser-address";
 import DateTimeEditor from "./DateTimeEditor";
 import { localDateTime, zonedInstant } from "./date-time";
 import PdfReader from "./PdfReader";
+import { plural } from "./plural";
 import { CheckRow, dateLabel, Empty, Field, resultSummary, Sheet, timeLabel } from "./ui";
 import { type Detail, useWorkspace } from "./workspace";
 export function Details({ detail }: { detail: Detail }) {
@@ -169,7 +170,7 @@ function MailDetail({ mail: m }: { mail: Mail }) {
                     </UIText>
                     {!!file && (
                       <UIText className="text-xs text-muted-foreground">
-                        {file.pageCount} pages · PDF attachment
+                        {plural(file.pageCount, "page")} · PDF attachment
                       </UIText>
                     )}
                   </View>
@@ -271,7 +272,8 @@ function EmailEditor({ draft }: { draft?: Partial<EmailDraft> & { id?: string } 
     <Sheet title={draft?.threadId ? "Reply" : "New message"}>
       <View className="gap-4">
         <UIText className="text-xs text-muted-foreground">
-          From {w.profile.email} · saved privately in OpenKitty
+          {w.profile.email ? `From ${w.profile.email} · ` : ""}Saved privately in OpenKitty until
+          you send it
         </UIText>
         <View className="overflow-hidden rounded-2xl border border-border bg-card">
           <ComposeLine
@@ -298,7 +300,8 @@ function EmailEditor({ draft }: { draft?: Partial<EmailDraft> & { id?: string } 
             placeholder="Start your message…"
             placeholderTextColor={palette.mutedForeground}
             className="border-t border-border px-4 py-3.5 text-[15px] leading-6 text-foreground"
-            style={{ minHeight: 220, textAlignVertical: "top" }}
+            // Padding as a style too: Android's TextInput dropped the class padding here.
+            style={{ minHeight: 220, textAlignVertical: "top", paddingHorizontal: 16 }}
           />
         </View>
         {w.files.length > 0 && (
@@ -921,8 +924,8 @@ function FileDetail({ file: f }: { file: Artifact }) {
     <Sheet title={f.name} wide>
       <View className="gap-4">
         <UIText className="text-xs text-muted-foreground">
-          {f.pageCount} pages · {Math.max(1, Math.round(f.size / 1024))} KB · {f.source} · added{" "}
-          {dateLabel(f.createdAt)}
+          {plural(f.pageCount, "page")} · {Math.max(1, Math.round(f.size / 1024))} KB · {f.source} ·
+          added {dateLabel(f.createdAt)}
           {f.parentId ? " · filled copy" : ""}
         </UIText>
         <View className="overflow-hidden rounded-2xl border border-border bg-card">

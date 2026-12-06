@@ -54,7 +54,8 @@ export default function ChatTab() {
         </HeaderButton>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${data?.identity.name || "OpenKitty"}: ${status}. Open tasks`}
+          // No custom name: screen readers and voice control use the visible text.
+          accessibilityHint="Opens your tasks"
           onPress={() => router.navigate("/tasks")}
           className="flex-1 flex-row items-center justify-center gap-2"
         >
@@ -86,7 +87,7 @@ export default function ChatTab() {
             {error ? (
               <Button onPress={retry}>Retry main chat</Button>
             ) : loading ? (
-              <ActivityIndicator color={c.primary} />
+              <ActivityIndicator accessibilityLabel="Loading your chat" color={c.primary} />
             ) : null}
             {visited.map((thread) => (
               // Every visited chat stays mounted, so a reply keeps streaming while you look elsewhere.

@@ -17,7 +17,7 @@ import type {
   Monitor,
 } from "../../../packages/domain/src/agent";
 import { useAgentWorkspace } from "./agent-workspace";
-
+import { everyLabel, plural } from "./plural";
 import {
   defaultScheduleDraft,
   type ScheduleDraft,
@@ -50,7 +50,8 @@ export function AgentStatus() {
   const { data, error, refresh } = useAgentWorkspace();
   const palette = usePalette();
   if (data?.worker.running && !error) return null;
-  if (!data && !error) return <ActivityIndicator color={palette.primary} />;
+  if (!data && !error)
+    return <ActivityIndicator accessibilityLabel="Loading your agent" color={palette.primary} />;
   return (
     <View
       accessibilityRole="alert"
@@ -562,7 +563,7 @@ export function DelegateSheet({ goalId, milestoneId }: { goalId?: string; milest
         </View>
         <View className="gap-2">
           <UIText className="text-sm font-medium text-foreground">What would you like done?</UIText>
-          <Textarea className="min-h-[120px] rounded-xl">
+          <Textarea className="h-[120px] rounded-xl">
             <TextareaInput
               value={prompt}
               onChangeText={setPrompt}
@@ -619,7 +620,7 @@ export function DelegateSheet({ goalId, milestoneId }: { goalId?: string; milest
         {kind === "finance" && (
           <View className="gap-2">
             <UIText className="text-sm font-medium text-foreground">Transaction CSV</UIText>
-            <Textarea className="min-h-[120px] rounded-xl">
+            <Textarea className="h-[120px] rounded-xl">
               <TextareaInput
                 value={csv}
                 onChangeText={setCsv}
@@ -930,7 +931,7 @@ export function GoalCard({ goal, onOpenTask }: { goal: Goal; onOpenTask?: () => 
                   onPress={() => {
                     if (!busy) void update({ done: !milestone.done }, milestone.id);
                   }}
-                  className="min-h-[52px] flex-row items-center gap-3 px-4 active:bg-muted"
+                  className="min-h-[52px] flex-row items-center gap-3 px-4 py-3 active:bg-muted"
                 >
                   <View
                     className={`h-6 w-6 items-center justify-center rounded-full border-2 ${
@@ -1247,7 +1248,8 @@ export function MonitorCard({
               : `Price below ${monitor.value}`}
         </UIText>
         <UIText className="text-sm text-muted-foreground">
-          Every {monitor.intervalMinutes} min · {monitor.checks} checks
+          {everyLabel(monitor.intervalMinutes).replace(/^e/, "E")} ·{" "}
+          {plural(monitor.checks, "check")}
         </UIText>
         <UIText className="text-sm text-muted-foreground">
           Last check: {stamp(monitor.lastCheckedAt)}

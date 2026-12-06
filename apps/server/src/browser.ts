@@ -538,6 +538,8 @@ export class BrowserService {
     return { files: saved, failures };
   }
   console(owner: string, id: string) {
-    return browserConsole(this.auth.sign(owner, `/api/browsers/${id}/preview`));
+    // Same server as the console page: a relative link works whatever address the device used.
+    const preview = new URL(this.auth.sign(owner, `/api/browsers/${id}/preview`));
+    return browserConsole(`${preview.pathname}${preview.search}`);
   }
 }

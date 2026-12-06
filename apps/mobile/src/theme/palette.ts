@@ -10,7 +10,7 @@ export const palette = {
     background: "#F8F8FA",
     foreground: "#111214",
     card: "#FFFFFF",
-    primary: "#2D7FF9",
+    primary: "#1E6AE0",
     primaryForeground: "#FFFFFF",
     muted: "#F0F1F4",
     mutedForeground: "#71717A",
@@ -24,7 +24,8 @@ export const palette = {
     foreground: "#F4F4F5",
     card: "#18181B",
     primary: "#5B97FF",
-    primaryForeground: "#FFFFFF",
+    // Dark text on the bright blue: white on it is below 3:1.
+    primaryForeground: "#0B0B0D",
     muted: "#27272A",
     mutedForeground: "#A1A1AA",
     warm: "#3A2619",

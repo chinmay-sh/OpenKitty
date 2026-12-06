@@ -45,7 +45,13 @@ const Text = React.forwardRef<React.ComponentRef<'span'>, ITextProps>(
           highlight: highlight as boolean,
           class: className,
         })}
-        role={accessibilityRole as React.AriaRole | undefined}
+        // React Native's "header" is ARIA's "heading".
+        role={
+          (accessibilityRole === "header" ? "heading" : accessibilityRole) as
+            | React.AriaRole
+            | undefined
+        }
+        aria-level={accessibilityRole === "header" ? 2 : undefined}
         style={
           numberOfLines
             ? {

@@ -16,6 +16,7 @@ import { Page } from "@/components/app/page";
 import { Text } from "@/components/ui/text";
 import { AgentStatus, IdeaCard, statusLabel } from "@/src/agent-ui";
 import { useAgentWorkspace } from "@/src/agent-workspace";
+import { everyLabel } from "@/src/plural";
 import { usePalette } from "@/src/theme/palette";
 import { Empty, ErrorNotice } from "@/src/ui";
 import { useWorkspace } from "@/src/workspace";
@@ -202,7 +203,7 @@ function Tracking() {
           title={m.title}
           detail={
             m.status === "active"
-              ? `Checking every ${m.intervalMinutes} minutes`
+              ? `Checking ${everyLabel(m.intervalMinutes)}`
               : statusLabel(m.status)
           }
           icon={<Eye size={17} color="#14B8A6" />}

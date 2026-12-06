@@ -1,20 +1,11 @@
 import { Stack } from "expo-router";
-import { usePalette } from "@/src/theme/palette";
+import { useStackOptions } from "@/components/app/stack-options";
 
 /** Screens pushed from the Plans tab: goals, tracked pages, and the forms that create them. */
 export default function PlansLayout() {
-  const c = usePalette();
+  const stackOptions = useStackOptions();
   return (
-    <Stack
-      screenOptions={{
-        headerShadowVisible: false,
-        headerStyle: { backgroundColor: c.background },
-        headerTintColor: c.foreground,
-        headerTitleStyle: { fontWeight: "600" },
-        headerBackButtonDisplayMode: "minimal",
-        contentStyle: { backgroundColor: c.background },
-      }}
-    >
+    <Stack screenOptions={stackOptions}>
       <Stack.Screen name="goal/[id]" options={{ title: "Goal" }} />
       <Stack.Screen name="monitor/[id]" options={{ title: "Tracking" }} />
       <Stack.Screen name="new-goal" options={{ title: "Create a goal" }} />

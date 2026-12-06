@@ -166,16 +166,16 @@ Changing it replaces the computer on its next start; `/workspace` is kept. Detai
 
 The agent can sign in to websites with logins you save in the app under **You → Secret vault → Website logins**. It never sees the password: the server types it, only on that login's own site, and each sign-in (and each submit-like click) waits for your approval in chat unless you allow it always.
 
-Optionally it can also use your **Bitwarden** logins. It uses Bitwarden cloud by default; set `BW_SERVER_URL` only for the EU cloud or a self-hosted Bitwarden / Vaultwarden server. Add to `.env` and restart the server:
+Optionally it can also use your **Bitwarden** logins: Bitwarden cloud by default, the EU cloud or a self-hosted Bitwarden / Vaultwarden server. Add your API key and master password to `.env` and restart:
 
 ```dotenv
-BW_CLIENTID=user.xxxxxxxx        # web vault: Account settings > Security > Keys > View API key
+BW_CLIENTID=user.xxxxxxxx
 BW_CLIENTSECRET=...
-BW_PASSWORD=...                  # master password, used to unlock the vault on the server
-BW_SERVER_URL=                   # empty = Bitwarden cloud; https://vault.bitwarden.eu; or your own https server
+BW_PASSWORD=...
+# BW_SERVER_URL=https://vault.bitwarden.eu   # only for the EU cloud or your own server
 ```
 
-The server runs the official Bitwarden CLI itself (it is in the Docker image; outside Docker install it with `npm install -g @bitwarden/cli`), serves the unlocked vault on localhost only, and pulls changes every 5 minutes. **You → Secret vault** shows whether Bitwarden is connected, and the sign-in error if it isn't. Your master password sits in `.env`, so keep that file private, and use this on a single-user server only. To use a `bw serve` you run yourself instead, set `BITWARDEN_SERVE_URL`.
+It works with the standard compose file as is: the server image includes the Bitwarden CLI and reads these from `.env`. Full guide, including a self-hosted vault in Docker and troubleshooting: [BITWARDEN.md](BITWARDEN.md).
 
 ## Custom tools (MCP)
 

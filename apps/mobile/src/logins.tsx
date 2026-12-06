@@ -442,8 +442,8 @@ export function LoginsSection() {
             <Text className="text-sm leading-5 text-muted-foreground">
               Not set up. To let the agent use your Bitwarden logins, add BW_CLIENTID,
               BW_CLIENTSECRET and BW_PASSWORD to the server's .env and restart it. It uses Bitwarden
-              cloud unless you also set BW_SERVER_URL for your own server. Steps: self-hosting
-              guide, "Website logins and Bitwarden".
+              cloud unless you also set BW_SERVER_URL for your own server. Steps: docs/BITWARDEN.md
+              in the OpenKitty repository.
             </Text>
           )}
         </View>

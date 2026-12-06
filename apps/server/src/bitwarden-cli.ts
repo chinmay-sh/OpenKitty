@@ -46,9 +46,14 @@ export class BitwardenCli {
     try {
       // A fresh app-data folder each start: no "already logged in" state and nothing left behind.
       this.dir = await mkdtemp(join(tmpdir(), "openkitty-bw-"));
+      // Only what the CLI needs; a private CA or a proxy for a self-hosted server passes through.
+      const passed = ["NODE_EXTRA_CA_CERTS", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY"];
       const base = {
         PATH: process.env.PATH ?? "",
         HOME: process.env.HOME ?? this.dir,
+        ...Object.fromEntries(
+          passed.flatMap((key) => (process.env[key] ? [[key, process.env[key]]] : [])),
+        ),
         BITWARDENCLI_APPDATA_DIR: this.dir,
         BW_NOINTERACTION: "true",
       };
@@ -81,6 +86,9 @@ export class BitwardenCli {
       });
       await this.waitUntilServing();
       this.state = { kind: "ready" };
+      console.log(
+        `[OpenKitty] Bitwarden connected (${this.config.serverUrl || "Bitwarden cloud"}).`,
+      );
       // bw serve reads its local copy only: pull changes from Bitwarden every 5 minutes.
       this.sync = setInterval(() => {
         void fetch(`${this.url}/sync`, {

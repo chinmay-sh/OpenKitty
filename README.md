@@ -104,6 +104,7 @@ Everything is optional and goes in `.env` (the full list with comments is in [`.
 | `TINYFISH_API_KEY` | Web search through TinyFish instead of Parallel, plus a `fetch_web` tool that reads full pages (TinyFish Fetch). Only TinyFish's search and fetch APIs are used. |
 | `OPENAI_BASE_URL`, `OPENAI_CHAT_COMPLETIONS=true` | Use any OpenAI-compatible endpoint (OpenRouter, LiteLLM, your own proxy), e.g. `MODEL=openai/google/gemini-4-hydrogen`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Connect Gmail and Calendar (see below). |
+| `BW_CLIENTID`, `BW_CLIENTSECRET`, `BW_PASSWORD` (+ `BW_SERVER_URL`) | Let the agent sign in with your Bitwarden logins: Bitwarden cloud by default, or the EU cloud / a self-hosted server. See [docs/BITWARDEN.md](docs/BITWARDEN.md). |
 
 <details>
 <summary><b>Connect Gmail and Google Calendar</b></summary>

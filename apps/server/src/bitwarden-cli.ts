@@ -13,6 +13,8 @@ export interface BitwardenCliConfig {
   port: number;
   /** The Bitwarden CLI executable; "bw" from PATH by default. */
   command?: string;
+  /** Wait between login attempts, in ms (default 5000). */
+  retryDelay?: number;
 }
 
 /**
@@ -58,11 +60,20 @@ export class BitwardenCli {
         BW_NOINTERACTION: "true",
       };
       if (this.config.serverUrl) await this.run(["config", "server", this.config.serverUrl], base);
-      await this.run(["login", "--apikey"], {
-        ...base,
-        BW_CLIENTID: this.config.clientId,
-        BW_CLIENTSECRET: this.config.clientSecret,
-      });
+      // Retried: at startup the network, or a vault behind the same tunnel, may not be up yet.
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await this.run(["login", "--apikey"], {
+            ...base,
+            BW_CLIENTID: this.config.clientId,
+            BW_CLIENTSECRET: this.config.clientSecret,
+          });
+          break;
+        } catch (error) {
+          if (attempt >= 6 || this.stopped) throw error;
+          await new Promise((resolve) => setTimeout(resolve, this.config.retryDelay ?? 5000));
+        }
+      }
       const session = (
         await this.run(["unlock", "--passwordenv", "BW_PASSWORD", "--raw"], {
           ...base,

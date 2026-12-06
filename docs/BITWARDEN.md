@@ -76,11 +76,60 @@ Nothing extra is needed with the standard `compose.yaml`:
 
 - the `openkitty` service loads `.env` (its `env_file`), so the `BW_` values reach the server;
 - the server image already contains the Bitwarden CLI;
-- there is no separate Bitwarden container or compose profile.
+- no separate Bitwarden container is needed. The optional `vaultwarden` profile below is only
+  for running your own vault.
 
-### Self-hosted Bitwarden or Vaultwarden in Docker too
+### Run your own vault with the `vaultwarden` profile
 
-If your Bitwarden or Vaultwarden server also runs in Docker, point `BW_SERVER_URL` at the HTTPS
+[Vaultwarden](https://github.com/dani-garcia/vaultwarden) is a lightweight, self-hosted server
+that works with all Bitwarden apps. The `vaultwarden` profile runs it next to OpenKitty, with
+its data in the `vaultwarden-data` volume, and you reach it through the same Cloudflare Tunnel as
+OpenKitty (`cloudflare` profile). The Bitwarden CLI only talks to `https://` addresses, so
+OpenKitty also connects through the tunnel's public address, not straight to the container.
+
+1. **Add a second public hostname to your tunnel** in the Cloudflare dashboard, for example
+   `vault.example.com`, with service type **HTTP** and URL **`vaultwarden:80`**. Keep using the
+   same tunnel and `TUNNEL_TOKEN`: one `cloudflared` container serves every hostname of its
+   tunnel, so no second tunnel container is needed. Don't put Cloudflare Access in front of
+   this hostname: the Bitwarden apps and OpenKitty can't get past its login page.
+2. **Add to `.env`**, with signups on for now:
+
+   ```dotenv
+   COMPOSE_PROFILES=cloudflare,vaultwarden     # plus browser, computer... if you use them
+   VAULTWARDEN_DOMAIN=https://vault.example.com
+   VAULTWARDEN_SIGNUPS_ALLOWED=true
+   ```
+
+   Run `docker compose up -d`.
+3. **Create your account** at `https://vault.example.com`, and move your passwords in if you
+   want (export from Bitwarden: **Tools → Export vault**, then **Tools → Import data** here).
+4. **Turn signups off**, or anyone who finds the address can make an account: set
+   `VAULTWARDEN_SIGNUPS_ALLOWED=false` (or remove the line) and run `docker compose up -d`.
+5. **Connect OpenKitty.** In your vault's web page, open **Account settings → Security → Keys →
+   View API key**, then add to `.env`:
+
+   ```dotenv
+   BW_SERVER_URL=https://vault.example.com
+   BW_CLIENTID=user.xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+   BW_CLIENTSECRET=your-client-secret
+   BW_PASSWORD=your-master-password
+   ```
+
+   Run `docker compose up -d --force-recreate openkitty` and check as in step 4 of
+   [Enable it](#enable-it). OpenKitty retries the sign-in for about half a minute after it
+   starts, which covers the tunnel coming up at the same time.
+
+The Bitwarden phone apps and browser extensions work with it too: on their sign-in screen choose
+**Self-hosted** and enter `https://vault.example.com`.
+
+Back up the `vaultwarden-data` volume like `openkitty-data` (see
+[backups](SELF-HOSTING.md#backups-and-upgrades)): it **is** your password vault. Update it with
+`docker compose pull vaultwarden && docker compose up -d`.
+
+### Self-hosted Bitwarden or Vaultwarden elsewhere
+
+If your Bitwarden or Vaultwarden server runs somewhere else (its own compose project or
+another machine), point `BW_SERVER_URL` at the HTTPS
 address you use in the browser. Two things must hold **from inside the `openkitty` container**:
 
 - **The address resolves.** A public domain works as is. If the vault runs on the same machine
@@ -132,7 +181,7 @@ localhost: it has no password of its own. When both are set, `BITWARDEN_SERVE_UR
 | *Invalid master password* (or another unlock error) | Fix `BW_PASSWORD`. If it contains `#` or spaces, wrap it in single quotes in `.env`. |
 | *Insecure URL not allowed* | `BW_SERVER_URL` must start with `https://`. |
 | A certificate error (*self-signed certificate*, *unable to verify*) | See "The certificate is trusted" above. |
-| A network error (*ENOTFOUND*, *ECONNREFUSED*) or a timeout | The container can't reach `BW_SERVER_URL`; see "The address resolves" above. |
+| A network error (*ENOTFOUND*, *ECONNREFUSED*) or a timeout | The container can't reach `BW_SERVER_URL`; see "The address resolves" above. With the `vaultwarden` profile, check that the vault hostname opens in your browser. |
 | *Bitwarden is still signing in* | Wait a few seconds after a restart and reopen the screen. |
 | *The Bitwarden CLI (bw) is not installed* | Only outside Docker: `npm install -g @bitwarden/cli`. |
 | *The Bitwarden client stopped* | Restart the server. |

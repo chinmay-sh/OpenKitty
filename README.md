@@ -144,6 +144,7 @@ COMPOSE_PROFILES=browser,computer,cloudflare
 | `postgres` / `mysql` | A database server. Point `DATABASE_URL` at it (examples in `compose.yaml`). |
 | `tailscale` | Private HTTPS access from any of your devices. |
 | `cloudflare` | A Cloudflare Tunnel to a public hostname (optionally behind Cloudflare Access). |
+| `vaultwarden` | Your own Bitwarden-compatible password vault ([Vaultwarden](https://github.com/dani-garcia/vaultwarden)), reached through the same tunnel on a second hostname. OpenKitty can sign in with its logins. Setup: [docs/BITWARDEN.md](docs/BITWARDEN.md#run-your-own-vault-with-the-vaultwarden-profile). |
 
 The browser and computer images are built on your machine. The first `up` builds them, which takes a few minutes.
 

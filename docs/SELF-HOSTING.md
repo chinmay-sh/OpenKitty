@@ -178,7 +178,7 @@ BW_PASSWORD=...
 # BW_SERVER_URL=https://vault.bitwarden.eu   # only for the EU cloud or your own server
 ```
 
-It works with the standard compose file as is: the server image includes the Bitwarden CLI and reads these from `.env`. Full guide, including a self-hosted vault in Docker and troubleshooting: [BITWARDEN.md](BITWARDEN.md).
+It works with the standard compose file as is: the server image includes the Bitwarden CLI and reads these from `.env`. To run your own vault next to OpenKitty, the `vaultwarden` profile starts [Vaultwarden](https://github.com/dani-garcia/vaultwarden) behind the same Cloudflare Tunnel. Full guide, including that profile and troubleshooting: [BITWARDEN.md](BITWARDEN.md).
 
 ## Custom tools (MCP)
 

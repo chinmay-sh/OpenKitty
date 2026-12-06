@@ -22,6 +22,7 @@
 #                     adds more). COMPUTER_INTERNET=full gives it the open internet; off cuts it.
 #   cloudflare        Cloudflare Tunnel for remote access
 #   tailscale         Tailscale (HTTPS on your tailnet) for remote access
+#   vaultwarden       your own Bitwarden-compatible password vault (see docs/BITWARDEN.md)
 
 name: openkitty
 
@@ -197,6 +198,22 @@ services:
       - openkitty
     restart: unless-stopped
 
+  # Optional self-hosted Bitwarden-compatible vault (Vaultwarden). No host port: reach it through
+  # the cloudflare profile's tunnel by adding a second public hostname (e.g. vault.example.com)
+  # with service HTTP and URL vaultwarden:80; the same TUNNEL_TOKEN serves both hostnames.
+  # Then set VAULTWARDEN_DOMAIN and BW_SERVER_URL to https://vault.example.com in .env
+  # (the Bitwarden CLI only accepts https). Guide: docs/BITWARDEN.md.
+  vaultwarden:
+    profiles: [vaultwarden]
+    image: vaultwarden/server:latest
+    environment:
+      DOMAIN: ${VAULTWARDEN_DOMAIN:-}
+      # true only while you create your account, then back to false.
+      SIGNUPS_ALLOWED: ${VAULTWARDEN_SIGNUPS_ALLOWED:-false}
+    volumes:
+      - vaultwarden-data:/data
+    restart: unless-stopped
+
   # Optional Tailscale exposure. After the node joins the tailnet, it serves
   # HTTPS on https://openkitty.<tailnet>.ts.net (config in
   # infra/tailscale/serve.json). Set PUBLIC_API_URL=https://openkitty.<tailnet>.ts.net
@@ -227,3 +244,4 @@ volumes:
   openkitty-mysql:
   browser-profiles:
   openkitty-tailscale:
+  vaultwarden-data:

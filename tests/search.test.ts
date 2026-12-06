@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { type TestContext, test } from "node:test";
 import { EventType } from "@ag-ui/core";
 import { EventSchemas } from "@ag-ui/core/schemas";
@@ -10,6 +11,9 @@ import { ConversationAgent } from "../apps/server/src/engine/conversation.ts";
 import { SearchService, searchInstructions } from "../apps/server/src/search.ts";
 import { browserFixture } from "./helpers/browser.ts";
 import { jsonResult } from "./helpers/events.ts";
+
+const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+
 import { modelFixture } from "./helpers/model.ts";
 import { searchFixture, searchSource } from "./helpers/search.ts";
 
@@ -43,7 +47,7 @@ test("search preserves citations, reuses session IDs and sends project identity 
   assert.notEqual(args[0].session_id, args[2].session_id);
   assert.ok(!requests.some(({ rpc }) => rpc.method === "tools/list"));
   for (const { headers } of requests) {
-    assert.equal(headers["user-agent"], "openkitty/0.1.0");
+    assert.equal(headers["user-agent"], `openkitty/${version}`);
     assert.equal(headers.authorization, undefined);
     assert.equal(headers["x-api-key"], undefined);
   }

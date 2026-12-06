@@ -3,10 +3,10 @@ import { FileCode2, FileText } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { z } from "zod";
-import { AssistantResponse } from "./assistant-response";
-import HtmlFrame from "./HtmlFrame";
 import { Text } from "@/components/ui/text";
 import { usePalette } from "@/src/theme/palette";
+import { AssistantResponse } from "./assistant-response";
+import HtmlFrame from "./HtmlFrame";
 import { useWorkspace } from "./workspace";
 
 type ChatArtifact = { id: string; kind: "html" | "markdown"; title: string; content: string };

@@ -2,11 +2,11 @@ import { Monitor, Play } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, AppState, Image, Platform, Pressable, View } from "react-native";
 import { z } from "zod";
+import { Text } from "@/components/ui/text";
+import { usePalette } from "@/src/theme/palette";
 import type { ComputerSnapshot } from "../../../packages/domain/src/computer";
 import { useComputerDraft } from "./computer-drafts";
 import { DesktopStream } from "./desktop-stream";
-import { Text } from "@/components/ui/text";
-import { usePalette } from "@/src/theme/palette";
 import { useWorkspace } from "./workspace";
 
 const resultSchema = z.object({

@@ -2,9 +2,9 @@ import { Mail, Search } from "lucide-react-native";
 import { useContext } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { z } from "zod";
-import { BrowserRunContext } from "./browser-tool-card";
 import { Text } from "@/components/ui/text";
 import { usePalette } from "@/src/theme/palette";
+import { BrowserRunContext } from "./browser-tool-card";
 import { useWorkspace } from "./workspace";
 
 /** The agent's mail lookups inside a chat reply: inbox counts and the email it read. */

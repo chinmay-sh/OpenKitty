@@ -2,9 +2,9 @@ import { Globe, Search } from "lucide-react-native";
 import { useContext, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, View } from "react-native";
 import { z } from "zod";
-import { BrowserRunContext } from "./browser-tool-card";
 import { Text } from "@/components/ui/text";
 import { usePalette } from "@/src/theme/palette";
+import { BrowserRunContext } from "./browser-tool-card";
 
 /** The agent's web search, shown inside a chat reply: status and the sources it found. */
 

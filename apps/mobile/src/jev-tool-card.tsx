@@ -1,6 +1,8 @@
 import { Check, ExternalLink } from "lucide-react-native";
 import { createContext, useContext, useRef, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, View } from "react-native";
+import { Text } from "@/components/ui/text";
+import { usePalette } from "@/src/theme/palette";
 import type { JevOption, JevPanel } from "../../../packages/domain/src/jev";
 import {
   choiceAvailability,
@@ -8,8 +10,6 @@ import {
   retryChoiceAvailable,
   selectionText,
 } from "./jev-actions";
-import { Text } from "@/components/ui/text";
-import { usePalette } from "@/src/theme/palette";
 
 type JevInteraction = {
   threadId: string | null;

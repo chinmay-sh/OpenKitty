@@ -2,9 +2,9 @@ import { Check, Globe2, Hand, RotateCw } from "lucide-react-native";
 import { createContext, useContext, useEffect, useState } from "react";
 import { ActivityIndicator, AppState, Image, Pressable, View } from "react-native";
 import { z } from "zod";
-import type { BrowserSession } from "../../../packages/domain/src";
 import { Text } from "@/components/ui/text";
 import { usePalette } from "@/src/theme/palette";
+import type { BrowserSession } from "../../../packages/domain/src";
 import { useWorkspace } from "./workspace";
 
 export const BrowserRunContext = createContext({ running: false, active: false });

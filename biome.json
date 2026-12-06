@@ -11,7 +11,8 @@
       "!**/android",
       "!**/.openfuse",
       "!**/.openmuse",
-      "!**/artifacts"
+      "!**/artifacts",
+      "!apps/mobile/components/ui"
     ]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "lineWidth": 100 },
@@ -24,5 +25,6 @@
     }
   },
   "javascript": { "formatter": { "quoteStyle": "double" } },
+  "css": { "parser": { "tailwindDirectives": true } },
   "assist": { "actions": { "source": { "organizeImports": "on" } } }
 }

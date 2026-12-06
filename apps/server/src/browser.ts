@@ -475,8 +475,8 @@ export class BrowserService {
       if (leastRecent) doomed.push(leastRecent);
     }
     let deleted = 0;
+    // `closed=1`: the worker refuses if the session was reopened since the listing.
     for (const [id, { owner }] of doomed)
-      // `closed=1`: the worker refuses if the session was reopened since the listing.
       await this.serial(id, () => this.deleteProfile(owner, id, true)).then(
         () => deleted++,
         (error) => backgroundFailure("browser cleanup", error),

@@ -3,7 +3,7 @@
     "name": "OpenKitty",
     "slug": "openkitty",
     "scheme": "openkitty",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,

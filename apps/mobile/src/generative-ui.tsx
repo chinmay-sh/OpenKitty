@@ -316,9 +316,9 @@ const dataTableProps = z.object({
 type DataTableProps = z.infer<typeof dataTableProps>;
 
 // Text wraps inside a cell, so a cell is the one thing here with a fixed width.
-const CELL_WIDTH = 110;
+const CELL_WIDTH = 140;
 /** When the columns would overrun the card by less than this, they share the card instead. */
-const FIT_SLACK = 24;
+const FIT_SLACK = 30;
 
 /** The width of one column: at least CELL_WIDTH, or the card split evenly when that nearly fits. */
 function cellWidth(width: number, count: number) {
@@ -331,11 +331,8 @@ function DataTable({ title, columns, rows }: DataTableProps) {
   // The scroll view reports its width, so a narrow table can fill the card and a wide one scroll.
   const [width, setWidth] = useState(0);
   // One width for every column keeps them lined up from row to row.
-  const cellStyle: ViewStyle = {
-    flexGrow: 1,
-    flexShrink: 0,
-    flexBasis: cellWidth(width, columns.length),
-  };
+  // Fixed widths: growing cells let one column take the spare room (seen on web).
+  const cellStyle: ViewStyle = { width: cellWidth(width, columns.length), flexShrink: 0 };
   return (
     <Card title={title}>
       <ScrollView
@@ -344,8 +341,8 @@ function DataTable({ title, columns, rows }: DataTableProps) {
         onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       >
         {/* Content-sized and never shrunk, so a wide table makes the scroll view scroll rather than
-            clip; it grows to the card's width only when the columns leave room. */}
-        <View style={{ flexGrow: 1, flexShrink: 0, minWidth: width }}>
+            clip; columns fill the card's width when they fit. */}
+        <View style={{ flexShrink: 0 }}>
           <View className="flex-row">
             {withKeys(columns, (column) => column).map(({ item: column, key }) => (
               <View key={key} style={cellStyle} className="pb-2 pr-3">

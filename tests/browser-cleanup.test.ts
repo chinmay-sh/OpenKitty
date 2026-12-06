@@ -37,7 +37,8 @@ test("cleanup deletes closed sessions past retention but keeps open, recent and 
     return { data: { deleted: true } };
   });
   // Record 4 is old, but the worker's newer use wins; record 3 is stale, the worker has it open.
-  for (const n of [1, 2, 3, 4]) await db.put("owner", "browsers", session(n, "closed", daysAgo(30)));
+  for (const n of [1, 2, 3, 4])
+    await db.put("owner", "browsers", session(n, "closed", daysAgo(30)));
   await db.put("owner", "browsers", session(6, "idle", daysAgo(30))); // record with no profile
   await db.put("owner", "tasks", { id: "t1", status: "running", state: { browserId: id(2) } });
   await db.put("owner", "tasks", { id: "t2", status: "succeeded", state: { browserId: id(1) } });
@@ -57,7 +58,7 @@ test("cleanup deletes closed sessions past retention but keeps open, recent and 
 test("at the profile limit the least recently used closed session makes room", async (t) => {
   const calls: Call[] = [];
   let full = true;
-  const { db, service } = await browserFixture(t, (path, body, method) => {
+  const { db, service } = await browserFixture(t, (path, _body, method) => {
     calls.push({ method, path });
     if (path === "/sessions" && method === "GET")
       return {
@@ -147,7 +148,10 @@ test("DELETE /api/browsers/:id and chat deletion remove the session from the wor
 test("worker DELETE /sessions/:id removes a saved profile and is idempotent", async () => {
   const dataDir = await mkdtemp(join(tmpdir(), "openkitty-worker-delete-"));
   await mkdir(join(dataDir, id(1), "profile"), { recursive: true });
-  await writeFile(join(dataDir, id(1), "session.json"), JSON.stringify(session(1, "closed", daysAgo(3))));
+  await writeFile(
+    join(dataDir, id(1), "session.json"),
+    JSON.stringify(session(1, "closed", daysAgo(3))),
+  );
   const token = "test-worker-token-at-least-32-characters";
   const worker = await createWorkerServer({ token, dataDir });
   worker.server.listen(0, "127.0.0.1");
@@ -158,7 +162,10 @@ test("worker DELETE /sessions/:id removes a saved profile and is idempotent", as
   const headers = { authorization: `Bearer ${token}` };
   try {
     assert.equal((await fetch(`${base}/sessions/${id(1)}`, { method: "DELETE" })).status, 401);
-    const deleted = await fetch(`${base}/sessions/${id(1)}?closed=1`, { method: "DELETE", headers });
+    const deleted = await fetch(`${base}/sessions/${id(1)}?closed=1`, {
+      method: "DELETE",
+      headers,
+    });
     assert.equal(deleted.status, 200);
     assert.deepEqual(await deleted.json(), { id: id(1), deleted: true });
     assert.deepEqual(await readdir(dataDir), []);

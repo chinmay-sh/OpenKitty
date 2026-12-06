@@ -20,8 +20,8 @@ from Android, iOS or the browser. Everything runs on a server you control.
 <br />
 
 <img src="docs/screenshots/signin.png" width="230" alt="Sign in" />&nbsp;&nbsp;
-<img src="docs/screenshots/home.png" width="230" alt="Chat" />&nbsp;&nbsp;
-<img src="docs/screenshots/drawer.png" width="230" alt="Side chats and tools" />
+<img src="docs/screenshots/home.png" width="230" alt="Chat with a table the agent drew" />&nbsp;&nbsp;
+<img src="docs/screenshots/tasks.png" width="230" alt="Tasks with an upcoming scheduled task, dark theme" />
 
 </div>
 
@@ -59,11 +59,15 @@ No database to install, no keys to generate by hand: data lives in SQLite inside
 
 | | |
 | --- | --- |
+| 📱 **A proper app** | Five tabs (Chat, Tasks, Plans, Computer, You), every item on its own screen, light and dark themes. One codebase for Android, iOS and the web. |
 | 💬 **Chat that keeps going** | Streamed replies, side chats with their own context, history that survives restarts, follow-up queue, stop anytime. Delete side chats or clear the main chat without touching memory. |
+| 🧱 **Answers you can scan** | For structured answers the agent draws native cards right in the chat: tables, key numbers, checklists, lists with links, progress bars and timelines. |
 | ✨ **Skills** | Import Agent Skills (folders with a `SKILL.md`) from any public GitHub repo, in Settings or by asking in chat. The agent can also save its own. Skill scripts run on the Linux computer, which ships with PDF, Word, PowerPoint and Excel libraries. |
 | 🖼️ **Artifacts** | The agent makes interactive pages and documents you open right in the chat (sandboxed, no network). |
 | 🧰 **Delegated work** | Durable background tasks with plans, progress, pause/resume/retry, and approvals. Goals, milestones and page watches. |
-| 🌐 **Web & computer** | Web search (TinyFish or Parallel), a persistent Chromium the agent can drive (and you can take over), plus an optional isolated Linux computer. |
+| ⏰ **Scheduled tasks** | "Remind me every Monday at 9" or "summarise my week on Fridays": tasks can start later and repeat (daily, weekdays, weekly, monthly) in your time zone, and notify you on each run. |
+| 🌐 **Web & computer** | Web search (TinyFish or Parallel), a persistent Chromium the agent can drive and fill forms in (including embedded frames; submit buttons wait for your OK), and you can take over. Plus an optional isolated Linux computer. |
+| 🔑 **Website logins** | Save site logins in the app or use your [Bitwarden](docs/BITWARDEN.md) vault (cloud or self-hosted). The agent signs in without ever seeing the password, only on that login's own site, after you approve in chat. |
 | 📬 **Mail & calendar** | Gmail and Google Calendar: search, read, draft. Every send or calendar change waits for your review. |
 | 📄 **Documents** | Email attachment → PDF → filled form → reviewed reply, with native PDF viewing. CSV → spending summary. |
 | 🎙️ **Voice mode** | Talk hands-free. Speech-to-text and text-to-speech via OpenAI-compatible APIs (OpenAI, Groq, self-hosted Whisper/Kokoro), Gemini or Deepgram, or on-device speech. |

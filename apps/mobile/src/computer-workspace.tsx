@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react-native";
 import {
   ArrowLeft,
   FilePlus2,
@@ -12,9 +13,8 @@ import {
   Terminal,
   Upload,
 } from "lucide-react-native";
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { LucideIcon } from "lucide-react-native";
 import type { ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   AppState,

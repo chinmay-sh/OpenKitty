@@ -31,6 +31,7 @@ import {
 } from "../search.ts";
 import { saveSkillSchema, skillPathSchema } from "../skills.ts";
 import { guardTools } from "./injection-guard.ts";
+import { renderUICatalog, repairRenderUI } from "./render-ui-repair.ts";
 import type { AgentService } from "./service.ts";
 import { tanstackAgent } from "./tanstack-agent.ts";
 
@@ -781,13 +782,14 @@ export class ConversationAgent extends AbstractAgent {
           .then(([mcpTools, skillsPrompt]) => {
             if (cancelled) return;
             agent = makeAgent(mcpTools, skillsPrompt);
-            subscription = agent
-              .run({
+            subscription = repairRenderUI(
+              agent.run({
                 ...input,
                 // render_ui comes from the runtime's generative UI middleware when the app sends a catalog.
                 tools: input.tools.filter((t) => ["open_workspace", "render_ui"].includes(t.name)),
-              })
-              .subscribe(subscriber);
+              }),
+              renderUICatalog(input.forwardedProps),
+            ).subscribe(subscriber);
           })
           // Without this, a failure while setting up the reply (e.g. an MCP tool the model library
           // rejects) left the chat waiting forever with no error.

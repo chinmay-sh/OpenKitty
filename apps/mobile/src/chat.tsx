@@ -152,6 +152,29 @@ export function WorkspaceTools() {
       <ServerToolCard name="Tracking" result={result} loading={status !== "complete"} />
     ),
   });
+  // MCP tools come from servers the user added, so they share one card.
+  useRenderTool({
+    name: "*",
+    render: ({ name, result, status }) =>
+      name.startsWith("mcp__") ? (
+        <McpToolCard name={name} result={result} loading={status !== "complete"} />
+      ) : null,
+  });
+  useRenderTool({
+    name: "render_ui",
+    parameters: displayParameters,
+    render: ({ result }) => {
+      const problem = rejectedCardReason(result);
+      return problem ? (
+        <Card>
+          <UIText className="text-[15px] font-semibold text-foreground">
+            Couldn't show this card
+          </UIText>
+          <UIText className="text-sm text-muted-foreground">{problem} Ask me to try again.</UIText>
+        </Card>
+      ) : null;
+    },
+  });
   useRenderTool({
     name: "remember_fact",
     parameters: displayParameters,
@@ -160,6 +183,52 @@ export function WorkspaceTools() {
     ),
   });
   return null;
+}
+function parseResult(result: unknown): unknown {
+  if (typeof result !== "string") return result;
+  try {
+    return JSON.parse(result);
+  } catch {
+    return undefined;
+  }
+}
+/** Why a render_ui card drew nothing, or undefined when it showed (or is still coming). */
+export function rejectedCardReason(result: unknown) {
+  const value = parseResult(result) as
+    | { status?: string; applied?: number; rejected?: { reason?: string }[]; reason?: string }
+    | undefined;
+  if (value?.applied !== 0) return undefined;
+  if (value.status === "error") return "The card was malformed.";
+  return value.rejected?.length
+    ? `The card was invalid (${value.rejected[0]?.reason}).`
+    : undefined;
+}
+function McpToolCard({
+  name,
+  result,
+  loading,
+}: {
+  name: string;
+  result: unknown;
+  loading: boolean;
+}) {
+  const [, server = "", tool = ""] = name.split("__");
+  const label = `${server.charAt(0).toUpperCase()}${server.slice(1).replace(/_/g, " ")} · ${tool.replace(/_/g, " ")}`;
+  const value = parseResult(result) as { error?: unknown } | undefined;
+  return (
+    <Card>
+      <UIText className="text-[15px] font-semibold text-foreground">
+        {loading ? `${label}…` : label}
+      </UIText>
+      {typeof value?.error === "string" ? (
+        <ErrorNotice error={value.error} />
+      ) : (
+        <UIText className="text-sm text-muted-foreground">
+          {loading ? "Waiting for the MCP server." : "Done."}
+        </UIText>
+      )}
+    </Card>
+  );
 }
 function ServerToolCard({
   name,

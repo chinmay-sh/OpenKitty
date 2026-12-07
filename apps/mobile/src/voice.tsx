@@ -25,7 +25,7 @@ function RoundIconButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      className={`h-14 w-14 items-center justify-center rounded-full active:scale-95 ${
+      className={`h-14 w-14 items-center justify-center rounded-full active:opacity-70 ${
         tone === "danger" ? "bg-destructive" : tone === "primary" ? "bg-primary" : "bg-muted"
       }`}
     >

@@ -135,7 +135,7 @@ export function Composer(p: ComposerProps) {
           accessibilityLabel={p.replying ? "Stop reply" : "Send message"}
           disabled={!p.replying && !p.canSend}
           onPress={p.replying ? p.onStop : p.onSend}
-          className={`h-10 w-10 items-center justify-center rounded-full active:scale-95 ${
+          className={`h-10 w-10 items-center justify-center rounded-full active:opacity-70 ${
             p.replying || hasText ? "bg-primary" : "bg-muted"
           }`}
         >

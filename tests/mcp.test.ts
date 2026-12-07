@@ -78,11 +78,26 @@ test("an unreachable MCP server is reported, and skipped instead of breaking cha
   const server = await mcp.add("o2", { name: "down", url: "http://127.0.0.1:1/mcp" });
   const check = await mcp.test("o2", server.id);
   assert.equal(check.ok, false);
+  assert.match(
+    String(check.error),
+    /127\.0\.0\.1:1: .+\(SSE fallback: .+\)/,
+    "the real reason shows",
+  );
   assert.deepEqual(await mcp.agentTools("o2"), []);
   await assert.rejects(mcp.add("o2", { name: "x", url: "ftp://example.com" }), /http/);
   await assert.rejects(
     mcp.add("o2", { name: "x", url, authHeaderValue: "s" }),
     /TOKEN_ENCRYPTION_KEY/,
+  );
+});
+
+test("the same MCP server added twice doesn't give the agent duplicate tool names", async () => {
+  const mcp = new McpService(store);
+  await mcp.add("o3", { name: "Calc", url });
+  await mcp.add("o3", { name: "Calc", url });
+  assert.deepEqual(
+    (await mcp.agentTools("o3")).map((tool) => tool.name),
+    ["mcp__calc__add"],
   );
 });
 

@@ -777,17 +777,28 @@ export class ConversationAgent extends AbstractAgent {
         void Promise.all([
           this.service.mcp.agentTools(this.owner).catch(() => []),
           this.service.skills.promptSection(this.owner).catch(() => ""),
-        ]).then(([mcpTools, skillsPrompt]) => {
-          if (cancelled) return;
-          agent = makeAgent(mcpTools, skillsPrompt);
-          subscription = agent
-            .run({
-              ...input,
-              // render_ui comes from the runtime's generative UI middleware when the app sends a catalog.
-              tools: input.tools.filter((t) => ["open_workspace", "render_ui"].includes(t.name)),
-            })
-            .subscribe(subscriber);
-        });
+        ])
+          .then(([mcpTools, skillsPrompt]) => {
+            if (cancelled) return;
+            agent = makeAgent(mcpTools, skillsPrompt);
+            subscription = agent
+              .run({
+                ...input,
+                // render_ui comes from the runtime's generative UI middleware when the app sends a catalog.
+                tools: input.tools.filter((t) => ["open_workspace", "render_ui"].includes(t.name)),
+              })
+              .subscribe(subscriber);
+          })
+          // Without this, a failure while setting up the reply (e.g. an MCP tool the model library
+          // rejects) left the chat waiting forever with no error.
+          .catch((error) => {
+            console.error("[OpenKitty] Could not start the reply:", error);
+            subscriber.next({
+              type: EventType.RUN_ERROR,
+              message: `Could not start the reply: ${error instanceof Error ? error.message.slice(0, 300) : "unknown error"}`,
+            });
+            subscriber.complete();
+          });
         return () => {
           cancelled = true;
           browserAbort.abort();

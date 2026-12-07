@@ -118,6 +118,7 @@ export class McpService {
       headers: { "User-Agent": `${project.name}/${project.version}`, ...this.headers(server) },
     };
     const url = new URL(server.url);
+    const failures: string[] = [];
     for (const makeTransport of [
       () => new StreamableHTTPClientTransport(url, { requestInit }),
       () => new SSEClientTransport(url, { requestInit }),
@@ -128,6 +129,7 @@ export class McpService {
       } catch (error) {
         await client.close().catch(() => {});
         if (signal.aborted) throw error;
+        failures.push(error instanceof Error ? error.message : String(error));
         continue; // Older servers only speak SSE.
       }
       try {
@@ -136,7 +138,10 @@ export class McpService {
         await client.close().catch(() => {});
       }
     }
-    throw new Error(`Could not connect to the MCP server at ${url.host}`);
+    // The streamable HTTP error is usually the telling one (401, 404...); SSE is the old fallback.
+    throw new Error(
+      `Could not connect to the MCP server at ${url.host}: ${failures[0]} (SSE fallback: ${failures[1]})`,
+    );
   }
 
   private async toolsOf(server: StoredServer, fresh = false): Promise<McpTool[]> {
@@ -197,11 +202,17 @@ export class McpService {
               return result.isError ? { error: text || "The MCP tool failed" } : { result: text };
             },
           }));
-        } catch {
+        } catch (error) {
+          console.error(
+            `[OpenKitty] MCP server "${server.name}" skipped for this reply: ${error instanceof Error ? error.message.slice(0, 300) : "connection failed"}`,
+          );
           return [];
         }
       }),
     );
-    return lists.flat();
+    // The same server added twice (or names that clean to the same tool name) would make every
+    // reply fail on duplicate tool names; the first one wins.
+    const seen = new Set<string>();
+    return lists.flat().filter((tool) => !seen.has(tool.name) && !!seen.add(tool.name));
   }
 }
